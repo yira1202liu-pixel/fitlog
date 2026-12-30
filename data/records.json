@@ -53,5 +53,16 @@
     "sets": 1,
     "volume": 55.1,
     "notes": ""
+  },
+  {
+    "id": "FIT-20261230210944-9979",
+    "date": "2026-12-30",
+    "bodyPart": "有氧",
+    "exercise": "超慢跑",
+    "weight": 22.5,
+    "reps": 1,
+    "sets": 1,
+    "volume": 22.5,
+    "notes": ""
   }
 ]
