@@ -1,1 +1,57 @@
-[]
+[
+  {
+    "id": "FIT-20261227141514-7797",
+    "date": "2026-12-27",
+    "bodyPart": "腿",
+    "exercise": "腿推機",
+    "weight": 15,
+    "reps": 10,
+    "sets": 3,
+    "volume": 450,
+    "notes": ""
+  },
+  {
+    "id": "FIT-20261227142046-6474",
+    "date": "2026-12-27",
+    "bodyPart": "腿",
+    "exercise": "腿推機",
+    "weight": 15,
+    "reps": 10,
+    "sets": 3,
+    "volume": 450,
+    "notes": ""
+  },
+  {
+    "id": "FIT-20261228081441-7436",
+    "date": "2026-12-28",
+    "bodyPart": "有氧",
+    "exercise": "超慢跑",
+    "weight": 3,
+    "reps": 19,
+    "sets": 1,
+    "volume": 57,
+    "notes": ""
+  },
+  {
+    "id": "FIT-20261229081433-8497",
+    "date": "2026-12-29",
+    "bodyPart": "有氧",
+    "exercise": "超慢跑",
+    "weight": 1.5,
+    "reps": 16,
+    "sets": 1,
+    "volume": 24,
+    "notes": ""
+  },
+  {
+    "id": "FIT-20261230081614-8324",
+    "date": "2026-12-30",
+    "bodyPart": "有氧",
+    "exercise": "超慢跑",
+    "weight": 2.9,
+    "reps": 19,
+    "sets": 1,
+    "volume": 55.1,
+    "notes": ""
+  }
+]
