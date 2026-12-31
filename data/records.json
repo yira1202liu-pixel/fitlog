@@ -75,5 +75,16 @@
     "sets": 1,
     "volume": 150,
     "notes": ""
+  },
+  {
+    "id": "FIT-20261231094536-4859",
+    "date": "2026-12-31",
+    "bodyPart": "核心",
+    "exercise": "握力",
+    "weight": 18,
+    "reps": 5,
+    "sets": 4,
+    "volume": 360,
+    "notes": ""
   }
 ]
