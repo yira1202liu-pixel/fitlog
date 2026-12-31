@@ -361,9 +361,13 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 class="text-sm font-bold">訓練量趨勢</h3>
-              <p class="text-[11px] text-slate-400">依日期統計每日總訓練量 (kg)</p>
+              <p id="trendSubtitle" class="text-[11px] text-slate-400">依日期統計每日重訓總訓練量 (kg)</p>
             </div>
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
+                <button onclick="setTrendCategory('strength')" data-tcat="strength" class="tcat-btn px-2.5 py-1 rounded-md font-semibold transition bg-indigo-500 text-white">重訓 (kg)</button>
+                <button onclick="setTrendCategory('cardio')" data-tcat="cardio" class="tcat-btn px-2.5 py-1 rounded-md font-semibold transition">有氧 (km)</button>
+              </div>
               <div class="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
                 <button onclick="setTrendRange('7')" data-range="7" class="range-btn px-2.5 py-1 rounded-md font-semibold transition">近7天</button>
                 <button onclick="setTrendRange('30')" data-range="30" class="range-btn px-2.5 py-1 rounded-md font-semibold transition bg-indigo-500 text-white">近30天</button>
@@ -630,6 +634,7 @@
     let weightStep = 2.5;
     let trendRange = '30';
     let trendChartType = 'line';
+    let trendCategory = 'strength';
     let partMetric = 'sets';
     let historyFilterPart = '全部';
     let pendingDeleteId = null;
@@ -1379,6 +1384,23 @@
       document.getElementById('kpiMaxExercise').textContent = maxExercise;
     }
 
+    function setTrendCategory(category) {
+      trendCategory = category;
+      document.querySelectorAll('.tcat-btn').forEach((b) => {
+        const active = b.dataset.tcat === category;
+        b.classList.toggle('bg-indigo-500', active && category === 'strength');
+        b.classList.toggle('bg-cyan-500', active && category === 'cardio');
+        b.classList.toggle('text-white', active);
+      });
+      const sub = document.getElementById('trendSubtitle');
+      if (sub) {
+        sub.textContent = category === 'cardio'
+          ? '依日期統計每日有氧總距離 (km)'
+          : '依日期統計每日重訓總訓練量 (kg)';
+      }
+      renderTrendChart();
+    }
+
     function setTrendRange(range) {
       trendRange = range;
       document.querySelectorAll('.range-btn').forEach((b) => {
@@ -1405,37 +1427,52 @@
       if (trendRange === '7') cutoff = getDateOffset(-6);
       else if (trendRange === '30') cutoff = getDateOffset(-29);
 
+      const isCardioMode = trendCategory === 'cardio';
+      const unit = isCardioMode ? 'km' : 'kg';
+      const accentHex = isCardioMode ? '#06b6d4' : '#6366f1';
+      const accentRgbaStart = isCardioMode ? 'rgba(6, 182, 212, 0.45)' : 'rgba(99, 102, 241, 0.45)';
+      const accentRgbaEnd = isCardioMode ? 'rgba(6, 182, 212, 0.02)' : 'rgba(99, 102, 241, 0.02)';
+      const accentBar = isCardioMode ? 'rgba(6, 182, 212, 0.8)' : 'rgba(99, 102, 241, 0.8)';
+
       const dateMap = {};
       allRecords.forEach((r) => {
-        if (r.date >= cutoff) {
-          dateMap[r.date] = (dateMap[r.date] || 0) + (Number(r.volume) || 0);
-        }
+        if (r.date < cutoff) return;
+        const recIsCardio = isCardioPart(r.bodyPart);
+        if (isCardioMode && !recIsCardio) return;
+        if (!isCardioMode && recIsCardio) return;
+
+        const val = isCardioMode
+          ? (Number(r.weight) || 0) * (Number(r.sets) || 1)
+          : (Number(r.volume) || 0);
+        dateMap[r.date] = (dateMap[r.date] || 0) + val;
       });
 
       const sortedDates = Object.keys(dateMap).sort();
       const labels = sortedDates.map((d) => d.slice(5)); // MM-DD
-      const values = sortedDates.map((d) => Math.round(dateMap[d]));
+      const values = sortedDates.map((d) =>
+        isCardioMode ? Math.round(dateMap[d] * 100) / 100 : Math.round(dateMap[d])
+      );
 
       const colors = getChartColors();
       const gradient = ctx.createLinearGradient(0, 0, 0, 220);
-      gradient.addColorStop(0, 'rgba(99, 102, 241, 0.45)');
-      gradient.addColorStop(1, 'rgba(99, 102, 241, 0.02)');
+      gradient.addColorStop(0, accentRgbaStart);
+      gradient.addColorStop(1, accentRgbaEnd);
 
       trendChartInstance = new Chart(ctx, {
         type: trendChartType,
         data: {
           labels: labels.length ? labels : ['無資料'],
           datasets: [{
-            label: '總訓練量 (kg)',
+            label: isCardioMode ? '有氧總距離 (km)' : '重訓總訓練量 (kg)',
             data: values.length ? values : [0],
-            borderColor: '#6366f1',
-            backgroundColor: trendChartType === 'line' ? gradient : 'rgba(99, 102, 241, 0.8)',
+            borderColor: accentHex,
+            backgroundColor: trendChartType === 'line' ? gradient : accentBar,
             borderWidth: 2.5,
             borderRadius: 6,
             fill: trendChartType === 'line',
             tension: 0.35,
             pointRadius: 4,
-            pointBackgroundColor: '#6366f1'
+            pointBackgroundColor: accentHex
           }]
         },
         options: {
@@ -1445,7 +1482,7 @@
             legend: { display: false },
             tooltip: {
               callbacks: {
-                label: (c) => ` ${Number(c.parsed.y).toLocaleString('zh-TW')} kg`
+                label: (c) => ` ${Number(c.parsed.y).toLocaleString('zh-TW')} ${unit}`
               }
             }
           },
@@ -1454,7 +1491,11 @@
             y: {
               beginAtZero: true,
               grid: { color: colors.grid },
-              ticks: { color: colors.text, font: { size: 11 } }
+              ticks: {
+                color: colors.text,
+                font: { size: 11 },
+                callback: (v) => `${v} ${unit}`
+              }
             }
           }
         }
