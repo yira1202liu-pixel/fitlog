@@ -632,7 +632,6 @@
           </div>
           <div class="chart-box"><canvas id="trendChart"></canvas></div>
         </div>
-
         <div class="charts-two">
           <div class="card">
             <div class="card-head">
@@ -979,7 +978,12 @@
     }
 
     function base64ToUtf8(b64) {
-      const bin = atob((b64 || '').replace(/s+/g, ''));
+      let clean = '';
+      const src = String(b64 || '');
+      for (let i = 0; i < src.length; i++) {
+        if (src.charCodeAt(i) > 32) clean += src[i];
+      }
+      const bin = atob(clean);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return new TextDecoder().decode(bytes);
@@ -1005,7 +1009,7 @@
       };
 
       const saveFile = async (records, sha, message) => {
-        const body = { message, content: utf8ToBase64(JSON.stringify(records, null, 2) + '\n'), branch: cfg.branch };
+        const body = { message, content: utf8ToBase64(JSON.stringify(records, null, 2) + String.fromCharCode(10)), branch: cfg.branch };
         if (sha) body.sha = sha;
         const r = await fetch(apiBase, {
           method: 'PUT',
@@ -1025,7 +1029,7 @@
         const vol = Math.round(Number(arg.weight) * Number(arg.reps) * Number(arg.sets) * 100) / 100;
         const item = {
           ...arg,
-          id: 'FIT-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-' + Math.floor(1000 + Math.random() * 9000),
+          id: 'FIT-' + new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14) + '-' + Math.floor(1000 + Math.random() * 9000),
           volume: vol
         };
         await saveFile([...file.records, item], file.sha, `feat: 新增紀錄 ${item.exercise} (${item.date})`);
@@ -1386,9 +1390,8 @@
     }
 
     function fmtNum(n) {
-      const parts = String(n).split('.');
-      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-      return parts.join('.');
+      const num = Number(n);
+      return isNaN(num) ? '0' : num.toLocaleString('en-US');
     }
 
     function updateVolumePreview() {
