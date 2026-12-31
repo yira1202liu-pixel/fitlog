@@ -4,628 +4,771 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>FitLog 健身紀錄與視覺化</title>
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              50: '#eef2ff',
-              100: '#e0e7ff',
-              400: '#818cf8',
-              500: '#6366f1',
-              600: '#4f46e5',
-              700: '#4338ca'
-            }
-          }
-        }
-      }
-    };
-  </script>
-
-  <!-- Chart.js -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
   <style>
-    * { -webkit-tap-highlight-color: transparent; }
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --surface-3: #e2e8f0;
+      --border: rgba(148, 163, 184, 0.28);
+      --text: #0f172a;
+      --muted: #64748b;
+      --brand: #6366f1;
+      --brand-dark: #4f46e5;
+      --brand-soft: rgba(99, 102, 241, 0.12);
+      --cyan: #06b6d4;
+      --cyan-soft: rgba(6, 182, 212, 0.14);
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.12);
+      --radius: 16px;
+    }
+    html.dark {
+      --bg: #020617;
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --surface-3: #334155;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --brand-soft: rgba(99, 102, 241, 0.2);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
       touch-action: manipulation;
+      -webkit-font-smoothing: antialiased;
     }
+    body { min-height: 100vh; padding-bottom: 84px; }
     button, [role="button"] {
+      font: inherit;
+      color: inherit;
+      border: 0;
+      background: none;
+      cursor: pointer;
       touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
     }
-    /* 隱藏橫向捲軸但保留滑動功能 */
+    button:active { opacity: 0.78; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    input, select {
+      font: inherit;
+      color: inherit;
+      background: var(--surface-2);
+      border: 1.5px solid transparent;
+      border-radius: 12px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--brand); }
+    .hidden { display: none !important; }
+    .container { max-width: 768px; margin: 0 auto; padding: 0 14px; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    /* 自訂滑桿樣式 */
+    /* Header */
+    .header {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      height: 56px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand-row { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 12px;
+      background: linear-gradient(135deg, #6366f1, #7c3aed);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 16px; font-weight: 800; line-height: 1.2; margin: 0; }
+    .sync-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+    .dot { width: 7px; height: 7px; border-radius: 99px; display: inline-block; }
+    .dot-ok { background: var(--emerald); }
+    .dot-busy { background: var(--brand); }
+    .dot-warn { background: var(--amber); }
+    .dot-err { background: var(--rose); }
+    .sync-text { font-size: 11px; color: var(--muted); }
+    .icon-actions { display: flex; align-items: center; gap: 4px; }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--muted);
+    }
+    .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinning svg { animation: spin 0.9s linear infinite; }
+
+    /* Cards & Layout */
+    main { padding-top: 14px; }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+    }
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .step-title {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 14px; font-weight: 700; margin: 0;
+    }
+    .step-badge {
+      width: 20px; height: 20px; border-radius: 99px;
+      background: var(--brand-soft); color: var(--brand);
+      font-size: 12px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .muted { color: var(--muted); }
+    .text-xs { font-size: 12px; }
+    .text-11 { font-size: 11px; }
+
+    /* Date Row */
+    .date-card {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+    }
+    .date-controls { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+    .pill-btn {
+      padding: 5px 10px; font-size: 12px; font-weight: 600;
+      border-radius: 8px; background: var(--surface-2); color: var(--text);
+    }
+    .pill-btn.active { background: var(--brand); color: #fff; }
+    .pill-btn.active-cyan { background: var(--cyan); color: #fff; }
+    .date-input { padding: 6px 10px; font-size: 13px; font-weight: 600; }
+
+    /* Body Parts */
+    .part-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (min-width: 640px) { .part-grid { grid-template-columns: repeat(7, 1fr); } }
+    .part-card {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 10px 4px; border-radius: 12px;
+      background: var(--surface-2); border: 2px solid transparent;
+    }
+    .part-card.active {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+    .part-emoji { font-size: 22px; line-height: 1; margin-bottom: 4px; }
+    .part-name { font-size: 12px; font-weight: 700; }
+
+    /* Exercises */
+    .chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .ex-chip {
+      padding: 6px 12px; font-size: 12px; font-weight: 600;
+      border-radius: 10px; background: var(--surface-2);
+    }
+    .ex-chip.active { background: var(--brand); color: #fff; }
+    .custom-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .input-wrap { position: relative; flex: 1; min-width: 0; }
+    .input-icon-l {
+      position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); pointer-events: none; display: flex;
+    }
+    .input-clear {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      width: 28px; height: 28px; border-radius: 8px;
+      color: var(--muted); display: flex; align-items: center; justify-content: center;
+    }
+    .text-input {
+      width: 100%; padding: 10px 36px 10px 34px; font-size: 14px;
+    }
+    .text-input.plain { padding: 10px 12px; }
+    .btn-primary-sm {
+      flex-shrink: 0; padding: 10px 13px; border-radius: 12px;
+      background: var(--brand); color: #fff;
+      font-size: 12px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .hint-box {
+      margin-top: 10px; padding: 8px 12px; border-radius: 12px;
+      background: var(--brand-soft); border: 1px solid rgba(99, 102, 241, 0.25);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px;
+    }
+    .hint-box button {
+      flex-shrink: 0; padding: 4px 10px; border-radius: 8px;
+      background: var(--brand); color: #fff; font-size: 11px; font-weight: 700;
+    }
+
+    /* Steppers */
+    .stepper-group { display: flex; flex-direction: column; gap: 10px; }
+    .stepper-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .field-label { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 0.03em; }
+    .seg-group {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: var(--surface-2); padding: 3px; border-radius: 9px; font-size: 11px;
+    }
+    .seg-btn { padding: 3px 8px; border-radius: 6px; font-weight: 700; color: var(--muted); }
+    .seg-btn.active { background: var(--brand); color: #fff; }
+    .seg-btn.active-cyan { background: var(--cyan); color: #fff; }
+    .stepper-row { display: flex; align-items: center; gap: 10px; }
+    .step-circle {
+      width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 800;
+    }
+    .step-circle.sm { width: 42px; height: 42px; border-radius: 12px; font-size: 18px; }
+    .step-minus { background: var(--surface-2); color: var(--text); }
+    .step-plus { background: var(--brand); color: #fff; }
+    .num-box {
+      flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 4px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 14px; padding: 6px 8px;
+    }
+    .num-input {
+      width: 84px; text-align: center; font-size: 28px; font-weight: 900;
+      background: transparent; border: 0; padding: 0;
+    }
+    .num-input.sm { width: 64px; font-size: 24px; }
+    .unit-txt { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .two-col { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 14px; }
+    @media (min-width: 640px) { .two-col { grid-template-columns: 1fr 1fr; } }
+
     input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      height: 8px;
-      border-radius: 9999px;
-      outline: none;
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 8px; border-radius: 99px;
+      background: var(--surface-2); border: 0; padding: 0;
     }
     input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 22px;
-      height: 22px;
-      border-radius: 9999px;
-      background: #6366f1;
-      border: 3px solid #ffffff;
+      -webkit-appearance: none; appearance: none;
+      width: 22px; height: 22px; border-radius: 99px;
+      background: var(--brand); border: 3px solid var(--surface);
       box-shadow: 0 2px 6px rgba(99, 102, 241, 0.45);
-      cursor: pointer;
-    }
-    .dark input[type="range"]::-webkit-slider-thumb {
-      border-color: #0f172a;
     }
 
-    /* 動畫 */
-    @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
+    /* Submit Card */
+    .submit-card {
+      border-radius: var(--radius); padding: 16px; color: #fff;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
     }
-    .tab-pane { animation: fadeSlideUp 0.2s ease-out; }
+    .submit-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 12px;
+    }
+    .vol-big { font-size: 30px; font-weight: 900; letter-spacing: -0.02em; }
+    .btn-submit {
+      width: 100%; padding: 13px; border-radius: 12px;
+      background: #fff; color: #4338ca;
+      font-size: 15px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+
+    /* Charts */
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px; min-width: 0;
+    }
+    .kpi-label {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px;
+    }
+    .kpi-val { font-size: 22px; font-weight: 900; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kpi-sub { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+    .chart-box { position: relative; height: 220px; width: 100%; }
+    .chart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .charts-two { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 720px) { .charts-two { grid-template-columns: 1fr 1fr; } }
+    .insight-bar {
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; font-size: 12px; color: var(--muted);
+    }
+    .select-sm {
+      max-width: 155px; padding: 6px 10px; font-size: 12px; font-weight: 700;
+    }
+
+    /* History */
+    .filter-scroll {
+      display: flex; align-items: center; gap: 6px;
+      overflow-x: auto; padding-bottom: 2px; margin-top: 10px;
+    }
+    .filter-pill {
+      flex-shrink: 0; padding: 5px 12px; border-radius: 99px;
+      font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--muted);
+    }
+    .filter-pill.active { background: var(--brand); color: #fff; }
+    .summary-row {
+      display: flex; justify-content: space-between;
+      padding: 0 4px; font-size: 12px; color: var(--muted);
+    }
+    .rec-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .rec-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .rec-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge { padding: 2px 8px; border-radius: 8px; font-size: 11px; font-weight: 800; }
+    .rec-title { font-size: 14px; font-weight: 800; }
+    .rec-date { font-size: 11px; color: var(--muted); margin-left: auto; }
+    .rec-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+    .vol-pill {
+      padding: 2px 8px; border-radius: 6px; font-weight: 800; font-size: 11px;
+      background: var(--brand-soft); color: var(--brand);
+    }
+    .vol-pill.cardio { background: var(--cyan-soft); color: var(--cyan); }
+    .rec-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+    @media (min-width: 640px) { .rec-actions { flex-direction: row; } }
+    .act-btn {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--surface-2); color: var(--muted);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .act-btn.del:hover { background: var(--rose); color: #fff; }
+    .act-btn.edit:hover { background: var(--brand); color: #fff; }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: var(--surface); border-top: 1px solid var(--border);
+    }
+    .nav-grid {
+      max-width: 440px; margin: 0 auto; height: 62px;
+      display: grid; grid-template-columns: repeat(3, 1fr);
+    }
+    .nav-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600;
+    }
+    .nav-btn.active { color: var(--brand); font-weight: 800; }
+
+    /* Modals & Toast */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(2, 6, 23, 0.68);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 18px; width: 100%; max-width: 420px;
+      max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .modal-field label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .modal-field input, .modal-field select { width: 100%; padding: 8px 10px; font-size: 14px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 4px; }
+    .btn-sec {
+      flex: 1; padding: 10px; border-radius: 12px;
+      background: var(--surface-2); font-size: 14px; font-weight: 700;
+    }
+    .btn-pri {
+      flex: 1; padding: 10px; border-radius: 12px;
+      background: var(--brand); color: #fff; font-size: 14px; font-weight: 700;
+    }
+    .btn-danger {
+      flex: 1; padding: 10px; border-radius: 12px;
+      background: var(--rose); color: #fff; font-size: 14px; font-weight: 700;
+    }
+    .toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      z-index: 60; pointer-events: none;
+      padding: 10px 16px; border-radius: 12px;
+      background: #0f172a; color: #fff; font-size: 13px; font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      opacity: 0; transition: opacity 0.18s;
+    }
+    html.dark .toast { background: #f8fafc; color: #0f172a; }
+    .toast.err { background: var(--rose) !important; color: #fff !important; }
+    .toast.show { opacity: 1; }
+    .empty-box { text-align: center; padding: 32px 16px; color: var(--muted); font-size: 13px; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-24">
+<body>
 
   <!-- 頂部導覽列 -->
-  <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-950/95 border-b border-slate-200/80 dark:border-slate-800/80">
-    <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25">
-          <i data-lucide="dumbbell" class="w-5 h-5"></i>
+  <header class="header">
+    <div class="container header-inner">
+      <div class="brand-row">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/></svg>
         </div>
         <div>
-          <h1 class="text-base font-bold leading-tight tracking-tight">FitLog 健身紀錄</h1>
-          <div class="flex items-center gap-1.5">
-            <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span id="syncStatusText" class="text-[11px] text-slate-500 dark:text-slate-400">雲端同步就緒</span>
+          <h1 class="brand-title">FitLog 健身紀錄</h1>
+          <div class="sync-row">
+            <span id="syncStatusDot" class="dot dot-ok"></span>
+            <span id="syncStatusText" class="sync-text">雲端同步就緒</span>
           </div>
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5">
-        <button id="btnGhSettings" onclick="openGhModal()" title="GitHub 同步設定"
-          class="hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
-          <i data-lucide="settings" class="w-5 h-5"></i>
+      <div class="icon-actions">
+        <button id="btnGhSettings" type="button" onclick="openGhModal()" title="GitHub 同步設定" class="icon-btn hidden">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
-        <button id="btnRefresh" onclick="loadAllRecords(true)" title="重新同步 GitHub 資料"
-          class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
-          <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+        <button id="btnRefresh" type="button" onclick="loadAllRecords(true)" title="重新同步" class="icon-btn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
         </button>
-        <button id="btnTheme" onclick="toggleTheme()" title="切換深色/淺色模式"
-          class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
-          <i id="themeIcon" data-lucide="sun" class="w-5 h-5"></i>
+        <button id="btnTheme" type="button" onclick="toggleTheme()" title="切換深淺色" class="icon-btn">
+          <svg id="iconSun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="iconMoon" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- 主內容區 -->
-  <main class="max-w-3xl mx-auto px-4 pt-4">
-
-    <!-- ==================== 分頁 1：新增紀錄 ==================== -->
-    <section id="tab-add" class="tab-pane space-y-4">
-
-      <!-- 日期選擇卡 -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
-          <i data-lucide="calendar" class="w-5 h-5 text-indigo-500"></i>
-          <span class="text-sm font-semibold">訓練日期</span>
-        </div>
-        <div class="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
-          <button type="button" onclick="setQuickDate(0)" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">今天</button>
-          <button type="button" onclick="setQuickDate(-1)" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">昨天</button>
-          <input id="inputDate" type="date"
-            class="px-3 py-1.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:outline-none font-medium" />
+  <main class="container">
+    <!-- ==================== 分頁 1：新增 ==================== -->
+    <section id="tab-add" class="stack">
+      <div class="card date-card">
+        <div class="step-title">📅 訓練日期</div>
+        <div class="date-controls">
+          <button type="button" class="pill-btn" onclick="setQuickDate(0)">今天</button>
+          <button type="button" class="pill-btn" onclick="setQuickDate(-1)">昨天</button>
+          <input id="inputDate" type="date" class="date-input" />
         </div>
       </div>
 
-      <!-- 1. 部位選擇（圖示卡片） -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-bold flex items-center gap-2">
-            <span class="w-5 h-5 rounded-full bg-indigo-500/15 text-indigo-500 text-xs flex items-center justify-center font-bold">1</span>
-            選擇訓練部位
-          </h2>
-          <span id="selectedPartLabel" class="text-xs font-semibold text-indigo-500">已選：胸</span>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="step-title"><span class="step-badge">1</span>選擇訓練部位</h2>
+          <span id="selectedPartLabel" class="text-xs" style="color:var(--brand);font-weight:700;">已選：胸</span>
         </div>
-        <div id="bodyPartGrid" class="grid grid-cols-4 sm:grid-cols-7 gap-2">
-          <!-- JS 動態產生 -->
+        <div id="bodyPartGrid" class="part-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 class="step-title"><span class="step-badge">2</span>運動項目</h2>
+          <span class="text-xs muted">點選快捷動作或自訂</span>
+        </div>
+        <div id="exerciseChips" class="chips-wrap"></div>
+
+        <div>
+          <label for="inputExercise" class="field-label">自訂項目</label>
+          <div class="custom-row">
+            <div class="input-wrap">
+              <span class="input-icon-l">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </span>
+              <input id="inputExercise" type="text" placeholder="輸入自訂運動項目名稱..." class="text-input" autocomplete="off" />
+              <button type="button" onclick="clearExerciseInput()" title="清除" class="input-clear">✕</button>
+            </div>
+            <button type="button" onclick="addCustomExercise()" class="btn-primary-sm">＋ 加入自訂</button>
+          </div>
+        </div>
+
+        <div id="lastRecordHint" class="hint-box hidden">
+          <span id="lastRecordText"></span>
+          <button type="button" onclick="applyLastRecord()">套用上次</button>
         </div>
       </div>
 
-      <!-- 2. 運動項目（快捷按鈕 + 自訂輸入） -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold flex items-center gap-2">
-            <span class="w-5 h-5 rounded-full bg-indigo-500/15 text-indigo-500 text-xs flex items-center justify-center font-bold">2</span>
-            運動項目
-          </h2>
-          <span class="text-xs text-slate-400">點選快捷動作或自訂</span>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="step-title"><span class="step-badge">3</span>調整強度與組數</h2>
         </div>
 
-        <div id="exerciseChips" class="flex flex-wrap gap-2">
-          <!-- JS 動態產生 -->
-        </div>
-
-        <div class="space-y-1.5 pt-1">
-          <label for="inputExercise" class="block text-xs font-semibold text-slate-500 dark:text-slate-400">自訂項目</label>
-          <div class="flex items-center gap-2">
-            <div class="relative flex-1">
-              <i data-lucide="pen-line" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input id="inputExercise" type="text" placeholder="輸入自訂運動項目名稱..."
-                oninput="onExerciseInputChange()"
-                onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomExercise();}"
-                class="w-full pl-10 pr-9 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none transition" />
-              <button type="button" id="btnClearExercise" onclick="clearExerciseInput()" title="清除重新輸入"
-                class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
-                <i data-lucide="x" class="w-4 h-4"></i>
-              </button>
-            </div>
-            <button type="button" onclick="addCustomExercise()"
-              class="shrink-0 px-3.5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold active:scale-95 transition flex items-center gap-1 shadow-sm shadow-indigo-500/25">
-              <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>加入自訂</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 上次紀錄貼心提示 -->
-        <div id="lastRecordHint" class="hidden items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-800/60 text-xs">
-          <span id="lastRecordText" class="text-indigo-700 dark:text-indigo-300 font-medium"></span>
-          <button type="button" onclick="applyLastRecord()"
-            class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-500 text-white font-semibold hover:bg-indigo-600 active:scale-95 transition">
-            套用上次
-          </button>
-        </div>
-      </div>
-
-      <!-- 3. 重量 / 次數 / 組數 步進與滑桿 -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 space-y-5">
-        <h2 class="text-sm font-bold flex items-center gap-2">
-          <span class="w-5 h-5 rounded-full bg-indigo-500/15 text-indigo-500 text-xs flex items-center justify-center font-bold">3</span>
-          調整強度與組數
-        </h2>
-
-        <!-- 重量 / 距離 -->
-        <div class="space-y-2.5">
-          <div class="flex items-center justify-between">
-            <label id="weightLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">重量 (kg)</label>
-            <div id="weightStepBtns" class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
-              <span class="px-1.5 text-slate-400">步進</span>
-              <button type="button" onclick="setWeightStep(1)" data-step="1" class="step-btn px-2 py-0.5 rounded-md font-semibold transition">1</button>
-              <button type="button" onclick="setWeightStep(2.5)" data-step="2.5" class="step-btn px-2 py-0.5 rounded-md font-semibold transition bg-indigo-500 text-white">2.5</button>
-              <button type="button" onclick="setWeightStep(5)" data-step="5" class="step-btn px-2 py-0.5 rounded-md font-semibold transition">5</button>
+        <div class="stepper-group">
+          <div class="stepper-head">
+            <label id="weightLabel" class="field-label">重量 (kg)</label>
+            <div id="weightStepBtns" class="seg-group">
+              <span class="muted" style="padding:0 4px;">步進</span>
+              <button type="button" onclick="setWeightStep(1)" data-step="1" class="seg-btn step-btn">1</button>
+              <button type="button" onclick="setWeightStep(2.5)" data-step="2.5" class="seg-btn step-btn active">2.5</button>
+              <button type="button" onclick="setWeightStep(5)" data-step="5" class="seg-btn step-btn">5</button>
             </div>
           </div>
-          <div class="flex items-center gap-3">
-            <button type="button" onclick="adjustWeight(-1)"
-              class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 active:opacity-75 flex items-center justify-center text-xl font-bold shrink-0">－</button>
-            <div class="flex-1 flex items-baseline justify-center gap-1 bg-slate-50 dark:bg-slate-800/50 rounded-2xl py-2 border border-slate-200/70 dark:border-slate-700/60">
-              <input id="inputWeight" type="number" inputmode="decimal" step="0.5" min="0" value="40" oninput="syncFromNumber('weight')"
-                class="w-24 text-center text-3xl font-extrabold bg-transparent focus:outline-none" />
-              <span id="weightUnit" class="text-sm font-semibold text-slate-400">kg</span>
+          <div class="stepper-row">
+            <button type="button" onclick="adjustWeight(-1)" class="step-circle step-minus">－</button>
+            <div class="num-box">
+              <input id="inputWeight" type="number" inputmode="decimal" step="0.5" min="0" value="40" oninput="syncFromNumber('weight')" class="num-input" />
+              <span id="weightUnit" class="unit-txt">kg</span>
             </div>
-            <button type="button" onclick="adjustWeight(1)"
-              class="w-12 h-12 rounded-2xl bg-indigo-500 active:opacity-80 text-white flex items-center justify-center text-xl font-bold shadow-md shadow-indigo-500/25 shrink-0">＋</button>
+            <button type="button" onclick="adjustWeight(1)" class="step-circle step-plus">＋</button>
           </div>
-          <input id="sliderWeight" type="range" min="0" max="200" step="2.5" value="40" oninput="syncFromSlider('weight')"
-            class="w-full bg-slate-200 dark:bg-slate-800" />
+          <input id="sliderWeight" type="range" min="0" max="200" step="2.5" value="40" oninput="syncFromSlider('weight')" />
         </div>
 
-        <!-- 次數 / 分鐘數 & 組數（電腦版並排，手機版上下） -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
-          <!-- 次數 / 分鐘數 -->
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between">
-              <label id="repsLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">次數 (Reps)</label>
-              <div id="repsQuickBtns" class="flex gap-1">
-                <button type="button" onclick="setQuickValue('reps', 6)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">6</button>
-                <button type="button" onclick="setQuickValue('reps', 8)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">8</button>
-                <button type="button" onclick="setQuickValue('reps', 10)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">10</button>
-                <button type="button" onclick="setQuickValue('reps', 12)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">12</button>
+        <div class="two-col">
+          <div class="stepper-group">
+            <div class="stepper-head">
+              <label id="repsLabel" class="field-label">次數 (Reps)</label>
+              <div id="repsQuickBtns" class="seg-group">
+                <button type="button" onclick="setQuickValue('reps',6)" class="seg-btn">6</button>
+                <button type="button" onclick="setQuickValue('reps',8)" class="seg-btn">8</button>
+                <button type="button" onclick="setQuickValue('reps',10)" class="seg-btn">10</button>
+                <button type="button" onclick="setQuickValue('reps',12)" class="seg-btn">12</button>
               </div>
             </div>
-            <div class="flex items-center gap-2.5">
-              <button type="button" onclick="adjustField('reps', -1)"
-                class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 active:opacity-75 flex items-center justify-center text-lg font-bold shrink-0">－</button>
-              <div class="flex-1 flex items-baseline justify-center gap-1 bg-slate-50 dark:bg-slate-800/50 rounded-xl py-1.5 border border-slate-200/70 dark:border-slate-700/60">
-                <input id="inputReps" type="number" inputmode="numeric" min="1" value="10" oninput="syncFromNumber('reps')"
-                  class="w-16 text-center text-2xl font-extrabold bg-transparent focus:outline-none" />
-                <span id="repsUnit" class="text-xs font-semibold text-slate-400">次</span>
+            <div class="stepper-row">
+              <button type="button" onclick="adjustField('reps',-1)" class="step-circle sm step-minus">－</button>
+              <div class="num-box">
+                <input id="inputReps" type="number" inputmode="numeric" min="1" value="10" oninput="syncFromNumber('reps')" class="num-input sm" />
+                <span id="repsUnit" class="unit-txt">次</span>
               </div>
-              <button type="button" onclick="adjustField('reps', 1)"
-                class="w-11 h-11 rounded-xl bg-indigo-500 active:opacity-80 text-white flex items-center justify-center text-lg font-bold shadow-sm shadow-indigo-500/25 shrink-0">＋</button>
+              <button type="button" onclick="adjustField('reps',1)" class="step-circle sm step-plus">＋</button>
             </div>
-            <input id="sliderReps" type="range" min="1" max="30" step="1" value="10" oninput="syncFromSlider('reps')"
-              class="w-full bg-slate-200 dark:bg-slate-800" />
+            <input id="sliderReps" type="range" min="1" max="30" step="1" value="10" oninput="syncFromSlider('reps')" />
           </div>
 
-          <!-- 組數 -->
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">組數 (Sets)</label>
-              <div class="flex gap-1">
-                <button type="button" onclick="setQuickValue('sets', 3)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">3</button>
-                <button type="button" onclick="setQuickValue('sets', 4)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">4</button>
-                <button type="button" onclick="setQuickValue('sets', 5)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">5</button>
+          <div class="stepper-group">
+            <div class="stepper-head">
+              <label class="field-label">組數 (Sets)</label>
+              <div class="seg-group">
+                <button type="button" onclick="setQuickValue('sets',3)" class="seg-btn">3</button>
+                <button type="button" onclick="setQuickValue('sets',4)" class="seg-btn">4</button>
+                <button type="button" onclick="setQuickValue('sets',5)" class="seg-btn">5</button>
               </div>
             </div>
-            <div class="flex items-center gap-2.5">
-              <button type="button" onclick="adjustField('sets', -1)"
-                class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 active:opacity-75 flex items-center justify-center text-lg font-bold shrink-0">－</button>
-              <div class="flex-1 flex items-baseline justify-center gap-1 bg-slate-50 dark:bg-slate-800/50 rounded-xl py-1.5 border border-slate-200/70 dark:border-slate-700/60">
-                <input id="inputSets" type="number" inputmode="numeric" min="1" value="4" oninput="syncFromNumber('sets')"
-                  class="w-16 text-center text-2xl font-extrabold bg-transparent focus:outline-none" />
-                <span class="text-xs font-semibold text-slate-400">組</span>
+            <div class="stepper-row">
+              <button type="button" onclick="adjustField('sets',-1)" class="step-circle sm step-minus">－</button>
+              <div class="num-box">
+                <input id="inputSets" type="number" inputmode="numeric" min="1" value="4" oninput="syncFromNumber('sets')" class="num-input sm" />
+                <span class="unit-txt">組</span>
               </div>
-              <button type="button" onclick="adjustField('sets', 1)"
-                class="w-11 h-11 rounded-xl bg-indigo-500 active:opacity-80 text-white flex items-center justify-center text-lg font-bold shadow-sm shadow-indigo-500/25 shrink-0">＋</button>
+              <button type="button" onclick="adjustField('sets',1)" class="step-circle sm step-plus">＋</button>
             </div>
-            <input id="sliderSets" type="range" min="1" max="12" step="1" value="4" oninput="syncFromSlider('sets')"
-              class="w-full bg-slate-200 dark:bg-slate-800" />
+            <input id="sliderSets" type="range" min="1" max="12" step="1" value="4" oninput="syncFromSlider('sets')" />
           </div>
         </div>
       </div>
 
-      <!-- 4. 備註（含快捷標籤） -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">備註（選填）</span>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="appendNoteTag('狀態佳')" class="px-2 py-0.5 text-[11px] rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">+狀態佳</button>
-            <button type="button" onclick="appendNoteTag('力竭')" class="px-2 py-0.5 text-[11px] rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">+力竭</button>
-            <button type="button" onclick="appendNoteTag('破紀錄')" class="px-2 py-0.5 text-[11px] rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">+破紀錄</button>
-            <button type="button" onclick="appendNoteTag('微酸')" class="px-2 py-0.5 text-[11px] rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">+微酸</button>
+      <div class="card">
+        <div class="card-head" style="margin-bottom:8px;">
+          <span class="field-label">備註（選填）</span>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            <button type="button" class="pill-btn" onclick="appendNoteTag('狀態佳')">+狀態佳</button>
+            <button type="button" class="pill-btn" onclick="appendNoteTag('力竭')">+力竭</button>
+            <button type="button" class="pill-btn" onclick="appendNoteTag('破紀錄')">+破紀錄</button>
+            <button type="button" class="pill-btn" onclick="appendNoteTag('微酸')">+微酸</button>
           </div>
         </div>
-        <input id="inputNotes" type="text" placeholder="紀錄體感、組間休息或動作要點..."
-          class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:border-indigo-500 focus:outline-none" />
+        <input id="inputNotes" type="text" placeholder="紀錄體感、組間休息或動作要點..." class="text-input plain" />
       </div>
 
-      <!-- 即時總訓練量與送出按鈕 -->
-      <div class="rounded-2xl p-4 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 text-white shadow-lg shadow-indigo-500/25">
-        <div class="flex items-center justify-between mb-3">
+      <div class="submit-card">
+        <div class="submit-top">
           <div>
-            <div id="volumePreviewTitle" class="text-xs text-indigo-100/90 font-medium">預估本次總訓練量</div>
-            <div class="text-[11px] text-indigo-200/80" id="volumeFormula">40 kg × 10 次 × 4 組</div>
+            <div id="volumePreviewTitle" style="font-size:12px;opacity:0.9;font-weight:600;">預估本次總訓練量</div>
+            <div id="volumeFormula" style="font-size:11px;opacity:0.8;">40 kg × 10 次 × 4 組</div>
           </div>
-          <div class="text-right">
-            <span id="previewVolume" class="text-3xl font-black tracking-tight">1,600</span>
-            <span id="volumePreviewUnit" class="text-sm font-semibold text-indigo-100 ml-1">kg</span>
+          <div style="text-align:right;">
+            <span id="previewVolume" class="vol-big">1,600</span>
+            <span id="volumePreviewUnit" style="font-size:14px;font-weight:700;margin-left:3px;">kg</span>
           </div>
         </div>
-        <button id="btnSubmit" type="button" onclick="submitNewRecord()"
-          class="w-full py-3.5 rounded-xl bg-white text-indigo-700 font-extrabold text-base shadow-sm hover:bg-indigo-50 active:scale-[0.99] transition flex items-center justify-center gap-2">
-          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
-          <span>儲存本次訓練紀錄</span>
+        <button id="btnSubmit" type="button" onclick="submitNewRecord()" class="btn-submit">
+          <span id="btnSubmitText">✓ 儲存本次訓練紀錄</span>
         </button>
       </div>
     </section>
 
-    <!-- ==================== 分頁 2：視覺化圖表 ==================== -->
-    <section id="tab-charts" class="tab-pane hidden space-y-4">
-
-      <!-- 3 張頂部數據卡片 -->
-      <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/70 dark:border-slate-800">
-          <div class="flex items-center gap-1.5 text-emerald-500 mb-1">
-            <i data-lucide="flame" class="w-4 h-4"></i>
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">本週訓練</span>
-          </div>
-          <div class="text-xl sm:text-2xl font-black"><span id="kpiWeekDays">0</span><span class="text-xs font-semibold text-slate-400 ml-1">天</span></div>
+    <!-- ==================== 分頁 2：圖表 ==================== -->
+    <section id="tab-charts" class="stack hidden">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">🔥 本週訓練</div>
+          <div class="kpi-val"><span id="kpiWeekDays">0</span><span class="text-xs muted" style="margin-left:3px;">天</span></div>
         </div>
-
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/70 dark:border-slate-800">
-          <div class="flex items-center gap-1.5 text-indigo-500 mb-1">
-            <i data-lucide="activity" class="w-4 h-4"></i>
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">本月總量</span>
-          </div>
-          <div class="text-xl sm:text-2xl font-black truncate" id="kpiMonthVolume">0</div>
-          <div class="text-[10px] text-slate-400">kg</div>
+        <div class="kpi-card">
+          <div class="kpi-label">⚡ 本月總量</div>
+          <div id="kpiMonthVolume" class="kpi-val">0</div>
+          <div class="kpi-sub">kg</div>
         </div>
-
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/70 dark:border-slate-800">
-          <div class="flex items-center gap-1.5 text-amber-500 mb-1">
-            <i data-lucide="trophy" class="w-4 h-4"></i>
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">歷史最大 PR</span>
-          </div>
-          <div class="text-xl sm:text-2xl font-black"><span id="kpiMaxWeight">0</span><span class="text-xs font-semibold text-slate-400 ml-0.5">kg</span></div>
-          <div id="kpiMaxExercise" class="text-[10px] text-slate-400 truncate">尚無紀錄</div>
+        <div class="kpi-card">
+          <div class="kpi-label">🏆 歷史 PR</div>
+          <div class="kpi-val"><span id="kpiMaxWeight">0</span><span class="text-xs muted" style="margin-left:2px;">kg</span></div>
+          <div id="kpiMaxExercise" class="kpi-sub">尚無紀錄</div>
         </div>
       </div>
 
-      <!-- 無資料提示 -->
-      <div id="chartsEmptyState" class="hidden bg-white dark:bg-slate-900 rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
-        <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center mx-auto mb-3">
-          <i data-lucide="bar-chart-3" class="w-7 h-7"></i>
-        </div>
-        <h3 class="font-bold text-base mb-1">還沒有訓練資料</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">新增第一筆健身紀錄後，這裡會自動呈現你的訓練量趨勢與肌群分析！</p>
-        <button onclick="switchTab('add')" class="px-5 py-2.5 rounded-xl bg-indigo-500 text-white text-sm font-semibold hover:bg-indigo-600 transition">
-          立刻新增一筆
-        </button>
+      <div id="chartsEmptyState" class="card empty-box hidden">
+        <div style="font-size:32px;margin-bottom:8px;">📊</div>
+        <div style="font-weight:800;font-size:15px;color:var(--text);margin-bottom:4px;">還沒有訓練資料</div>
+        <div style="margin-bottom:14px;">新增第一筆健身紀錄後，這裡會自動呈現你的趨勢與肌群分析！</div>
+        <button type="button" onclick="switchTab('add')" class="btn-primary-sm" style="padding:10px 18px;">立刻新增一筆</button>
       </div>
 
-      <!-- 圖表內容容器 -->
-      <div id="chartsContent" class="space-y-4">
-        <!-- 訓練量趨勢圖 -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div id="chartsContent" class="stack">
+        <div class="card">
+          <div class="card-head">
             <div>
-              <h3 class="text-sm font-bold">訓練量趨勢</h3>
-              <p id="trendSubtitle" class="text-[11px] text-slate-400">依日期統計每日重訓總訓練量 (kg)</p>
+              <h3 style="margin:0;font-size:14px;font-weight:800;">訓練量趨勢</h3>
+              <div id="trendSubtitle" class="text-11 muted">依日期統計每日重訓總訓練量 (kg)</div>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <div class="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
-                <button onclick="setTrendCategory('strength')" data-tcat="strength" class="tcat-btn px-2.5 py-1 rounded-md font-semibold transition bg-indigo-500 text-white">重訓 (kg)</button>
-                <button onclick="setTrendCategory('cardio')" data-tcat="cardio" class="tcat-btn px-2.5 py-1 rounded-md font-semibold transition">有氧 (km)</button>
+            <div class="chart-controls">
+              <div class="seg-group">
+                <button type="button" onclick="setTrendCategory('strength')" data-tcat="strength" class="seg-btn tcat-btn active">重訓 (kg)</button>
+                <button type="button" onclick="setTrendCategory('cardio')" data-tcat="cardio" class="seg-btn tcat-btn">有氧 (km)</button>
               </div>
-              <div class="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
-                <button onclick="setTrendRange('7')" data-range="7" class="range-btn px-2.5 py-1 rounded-md font-semibold transition">近7天</button>
-                <button onclick="setTrendRange('30')" data-range="30" class="range-btn px-2.5 py-1 rounded-md font-semibold transition bg-indigo-500 text-white">近30天</button>
-                <button onclick="setTrendRange('all')" data-range="all" class="range-btn px-2.5 py-1 rounded-md font-semibold transition">全部</button>
+              <div class="seg-group">
+                <button type="button" onclick="setTrendRange('7')" data-range="7" class="seg-btn range-btn">近7天</button>
+                <button type="button" onclick="setTrendRange('30')" data-range="30" class="seg-btn range-btn active">近30天</button>
+                <button type="button" onclick="setTrendRange('all')" data-range="all" class="seg-btn range-btn">全部</button>
               </div>
-              <button onclick="toggleTrendType()" id="btnTrendType" title="切換折線圖/長條圖"
-                class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-indigo-500 transition">
-                <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
-              </button>
+              <button type="button" onclick="toggleTrendType()" id="btnTrendType" class="pill-btn" title="切換折線/長條">柱狀</button>
             </div>
           </div>
-          <div class="relative h-56 sm:h-64">
-            <canvas id="trendChart"></canvas>
-          </div>
+          <div class="chart-box"><canvas id="trendChart"></canvas></div>
         </div>
 
-        <!-- 部位分佈圖 + 單一動作進步曲線 -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- 部位分佈環圈圖 -->
-          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 flex flex-col">
-            <div class="flex items-center justify-between mb-3">
+        <div class="charts-two">
+          <div class="card">
+            <div class="card-head">
               <div>
-                <h3 class="text-sm font-bold">部位分佈</h3>
-                <p class="text-[11px] text-slate-400">各肌群訓練佔比</p>
+                <h3 style="margin:0;font-size:14px;font-weight:800;">部位分佈</h3>
+                <div class="text-11 muted">各肌群訓練佔比</div>
               </div>
-              <div class="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
-                <button onclick="setPartMetric('sets')" data-metric="sets" class="metric-btn px-2 py-0.5 rounded-md font-semibold bg-indigo-500 text-white">組數</button>
-                <button onclick="setPartMetric('volume')" data-metric="volume" class="metric-btn px-2 py-0.5 rounded-md font-semibold">總量</button>
+              <div class="seg-group">
+                <button type="button" onclick="setPartMetric('sets')" data-metric="sets" class="seg-btn metric-btn active">組數</button>
+                <button type="button" onclick="setPartMetric('volume')" data-metric="volume" class="seg-btn metric-btn">總量</button>
               </div>
             </div>
-            <div class="relative h-52 flex-1">
-              <canvas id="partChart"></canvas>
-            </div>
-            <div id="partInsight" class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
-              <!-- JS 填入最常練與最少練 -->
-            </div>
+            <div class="chart-box" style="height:200px;"><canvas id="partChart"></canvas></div>
+            <div id="partInsight" class="insight-bar"></div>
           </div>
 
-          <!-- 單一動作進步曲線 -->
-          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 flex flex-col">
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <div class="min-w-0">
-                <h3 class="text-sm font-bold">動作進步曲線</h3>
-                <p id="progressStats" class="text-[11px] text-slate-400 truncate">追蹤重量成長變化</p>
+          <div class="card">
+            <div class="card-head">
+              <div style="min-width:0;">
+                <h3 style="margin:0;font-size:14px;font-weight:800;">動作進步曲線</h3>
+                <div id="progressStats" class="text-11 muted">追蹤成長變化</div>
               </div>
-              <select id="selectExerciseProgress" onchange="renderProgressChart()"
-                class="max-w-[155px] text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:outline-none">
-              </select>
+              <select id="selectExerciseProgress" onchange="renderProgressChart()" class="select-sm"></select>
             </div>
-            <div class="relative h-56 flex-1">
-              <canvas id="progressChart"></canvas>
-            </div>
+            <div class="chart-box" style="height:215px;"><canvas id="progressChart"></canvas></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 分頁 3：歷史紀錄 ==================== -->
-    <section id="tab-history" class="tab-pane hidden space-y-3.5">
-
-      <!-- 搜尋與篩選 -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/70 dark:border-slate-800 space-y-3">
-        <div class="relative">
-          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-          <input id="searchHistory" type="text" placeholder="搜尋動作、部位、日期或備註..." oninput="renderHistoryList()"
-            class="w-full pl-10 pr-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:border-indigo-500 focus:outline-none" />
+    <!-- ==================== 分頁 3：紀錄 ==================== -->
+    <section id="tab-history" class="stack hidden">
+      <div class="card">
+        <div class="input-wrap">
+          <span class="input-icon-l">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </span>
+          <input id="searchHistory" type="text" placeholder="搜尋動作、部位、日期或備註..." class="text-input" />
         </div>
-        <div id="historyPartFilters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <!-- JS 動態產生 -->
-        </div>
+        <div id="historyPartFilters" class="filter-scroll no-scrollbar"></div>
       </div>
 
-      <!-- 統計摘要列 -->
-      <div class="flex items-center justify-between px-1 text-xs text-slate-500 dark:text-slate-400">
+      <div class="summary-row">
         <span id="historyCountText">共 0 筆紀錄</span>
-        <span id="historyVolumeText">總容量 0 kg</span>
+        <span id="historyVolumeText">重訓總容量 0 kg</span>
       </div>
 
-      <!-- 紀錄卡片列表 -->
-      <div id="historyList" class="space-y-2.5">
-        <!-- JS 動態產生 -->
-      </div>
+      <div id="historyList" class="stack" style="gap:10px;"></div>
     </section>
   </main>
 
   <!-- 底部固定導覽列 -->
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
-    <div class="max-w-md mx-auto grid grid-cols-3 h-16 px-2">
-      <button onclick="switchTab('add')" id="nav-add"
-        class="nav-btn flex flex-col items-center justify-center gap-1 text-indigo-600 dark:text-indigo-400 font-bold transition">
-        <i data-lucide="plus-circle" class="w-5 h-5"></i>
-        <span class="text-[11px]">新增</span>
+  <nav class="bottom-nav">
+    <div class="nav-grid">
+      <button type="button" onclick="switchTab('add')" id="nav-add" class="nav-btn active">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
+        <span>新增</span>
       </button>
-      <button onclick="switchTab('charts')" id="nav-charts"
-        class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium transition">
-        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
-        <span class="text-[11px]">圖表</span>
+      <button type="button" onclick="switchTab('charts')" id="nav-charts" class="nav-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
+        <span>圖表</span>
       </button>
-      <button onclick="switchTab('history')" id="nav-history"
-        class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium transition">
-        <i data-lucide="clipboard-list" class="w-5 h-5"></i>
-        <span class="text-[11px]">紀錄</span>
+      <button type="button" onclick="switchTab('history')" id="nav-history" class="nav-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg>
+        <span>紀錄</span>
       </button>
     </div>
   </nav>
 
-  <!-- ==================== 編輯紀錄 Modal ==================== -->
-  <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold">修改健身紀錄</h3>
-        <button onclick="closeEditModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+  <!-- 編輯紀錄 Modal -->
+  <div id="editModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="card-head" style="margin-bottom:0;">
+        <h3 style="margin:0;font-size:16px;font-weight:800;">修改健身紀錄</h3>
+        <button type="button" onclick="closeEditModal()" class="icon-btn">✕</button>
       </div>
-
       <input type="hidden" id="editId" />
-
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">日期</label>
-          <input id="editDate" type="date" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">部位</label>
-          <select id="editBodyPart" onchange="updateEditFieldLabels()" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="胸">胸</option>
-            <option value="背">背</option>
-            <option value="腿">腿</option>
-            <option value="肩">肩</option>
-            <option value="手臂">手臂</option>
-            <option value="核心">核心</option>
-            <option value="有氧">有氧</option>
+      <div class="modal-grid-2">
+        <div class="modal-field"><label>日期</label><input id="editDate" type="date" /></div>
+        <div class="modal-field">
+          <label>部位</label>
+          <select id="editBodyPart" onchange="updateEditFieldLabels()">
+            <option value="胸">胸</option><option value="背">背</option><option value="腿">腿</option>
+            <option value="肩">肩</option><option value="手臂">手臂</option><option value="核心">核心</option><option value="有氧">有氧</option>
           </select>
         </div>
       </div>
-
-      <div>
-        <label class="block text-xs font-semibold text-slate-500 mb-1">運動項目</label>
-        <input id="editExercise" type="text" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      <div class="modal-field"><label>運動項目</label><input id="editExercise" type="text" /></div>
+      <div class="modal-grid-3">
+        <div class="modal-field"><label id="editWeightLabel">重量 (kg)</label><input id="editWeight" type="number" inputmode="decimal" step="0.5" min="0" oninput="updateEditVolumePreview()" /></div>
+        <div class="modal-field"><label id="editRepsLabel">次數</label><input id="editReps" type="number" inputmode="numeric" min="1" oninput="updateEditVolumePreview()" /></div>
+        <div class="modal-field"><label>組數</label><input id="editSets" type="number" inputmode="numeric" min="1" oninput="updateEditVolumePreview()" /></div>
       </div>
-
-      <div class="grid grid-cols-3 gap-2.5">
-        <div>
-          <label id="editWeightLabel" class="block text-xs font-semibold text-slate-500 mb-1">重量 (kg)</label>
-          <input id="editWeight" type="number" step="0.5" min="0" oninput="updateEditVolumePreview()"
-            class="w-full px-3 py-2 text-sm font-bold rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div>
-          <label id="editRepsLabel" class="block text-xs font-semibold text-slate-500 mb-1">次數</label>
-          <input id="editReps" type="number" min="1" oninput="updateEditVolumePreview()"
-            class="w-full px-3 py-2 text-sm font-bold rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">組數</label>
-          <input id="editSets" type="number" min="1" oninput="updateEditVolumePreview()"
-            class="w-full px-3 py-2 text-sm font-bold rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+      <div class="modal-field"><label>備註</label><input id="editNotes" type="text" /></div>
+      <div class="hint-box" style="margin-top:0;">
+        <span id="editVolumeLabel">更新後總容量</span>
+        <strong id="editVolumePreview" style="color:var(--brand);">0 kg</strong>
       </div>
-
-      <div>
-        <label class="block text-xs font-semibold text-slate-500 mb-1">備註</label>
-        <input id="editNotes" type="text" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-      </div>
-
-      <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-sm">
-        <span id="editVolumeLabel" class="text-slate-600 dark:text-slate-300 font-medium">更新後總容量</span>
-        <span id="editVolumePreview" class="font-extrabold text-indigo-600 dark:text-indigo-400">0 kg</span>
-      </div>
-
-      <div class="flex gap-2.5 pt-1">
-        <button type="button" onclick="closeEditModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition">取消</button>
-        <button type="button" id="btnSaveEdit" onclick="saveEditRecord()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 transition">儲存變更</button>
+      <div class="modal-actions">
+        <button type="button" onclick="closeEditModal()" class="btn-sec">取消</button>
+        <button type="button" id="btnSaveEdit" onclick="saveEditRecord()" class="btn-pri">儲存變更</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 刪除確認 Modal ==================== -->
-  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-xs rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
-      <div class="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
-        <i data-lucide="trash-2" class="w-6 h-6"></i>
-      </div>
-      <div>
-        <h3 class="font-bold text-base">確定要刪除這筆紀錄？</h3>
-        <p id="deleteTargetText" class="text-xs text-slate-500 dark:text-slate-400 mt-1"></p>
-      </div>
-      <div class="flex gap-2.5">
-        <button onclick="closeDeleteModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-sm">取消</button>
-        <button id="btnConfirmDelete" onclick="confirmDeleteRecord()" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm hover:bg-rose-700">確定刪除</button>
+  <!-- 刪除確認 Modal -->
+  <div id="deleteModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:330px;text-align:center;">
+      <div style="font-size:28px;">🗑️</div>
+      <div style="font-weight:800;font-size:16px;">確定要刪除這筆紀錄？</div>
+      <div id="deleteTargetText" class="text-xs muted"></div>
+      <div class="modal-actions">
+        <button type="button" onclick="closeDeleteModal()" class="btn-sec">取消</button>
+        <button type="button" id="btnConfirmDelete" onclick="confirmDeleteRecord()" class="btn-danger">確定刪除</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== GitHub 同步設定 Modal（GitHub Pages 獨立模式用） ==================== -->
-  <div id="ghModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold">GitHub 資料同步設定</h3>
-        <button onclick="closeGhModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+  <!-- GitHub 同步設定 Modal（非 GAS 模式用） -->
+  <div id="ghModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="card-head" style="margin-bottom:0;">
+        <h3 style="margin:0;font-size:16px;font-weight:800;">GitHub 資料同步設定</h3>
+        <button type="button" onclick="closeGhModal()" class="icon-btn">✕</button>
       </div>
-      <p class="text-xs text-slate-500 dark:text-slate-400">設定僅保存在此裝置瀏覽器中，用於直接讀寫你 GitHub 儲存庫的 <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">data/records.json</code>。</p>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">GitHub 帳號 (Owner)</label>
-          <input id="ghOwner" type="text" placeholder="username" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">儲存庫名稱 (Repo)</label>
-          <input id="ghRepo" type="text" placeholder="fitlog" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+      <div class="text-xs muted">設定僅保存在此裝置瀏覽器中，用於直接讀寫 GitHub 儲存庫的 data/records.json。</div>
+      <div class="modal-grid-2">
+        <div class="modal-field"><label>GitHub 帳號 (Owner)</label><input id="ghOwner" type="text" placeholder="username" /></div>
+        <div class="modal-field"><label>儲存庫名稱 (Repo)</label><input id="ghRepo" type="text" placeholder="fitlog" /></div>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">分支 (Branch)</label>
-          <input id="ghBranch" type="text" value="main" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">資料路徑</label>
-          <input id="ghPath" type="text" value="data/records.json" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+      <div class="modal-grid-2">
+        <div class="modal-field"><label>分支 (Branch)</label><input id="ghBranch" type="text" value="main" /></div>
+        <div class="modal-field"><label>資料路徑</label><input id="ghPath" type="text" value="data/records.json" /></div>
       </div>
-      <div>
-        <label class="block text-xs font-semibold text-slate-500 mb-1">Personal Access Token (PAT)</label>
-        <input id="ghToken" type="password" placeholder="github_pat_... 或 ghp_..." class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-      </div>
-      <div class="flex gap-2.5 pt-1">
-        <button type="button" onclick="closeGhModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-sm">取消</button>
-        <button type="button" onclick="saveGhSettings()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700">儲存並同步</button>
+      <div class="modal-field"><label>Personal Access Token (PAT)</label><input id="ghToken" type="password" placeholder="github_pat_..." /></div>
+      <div class="modal-actions">
+        <button type="button" onclick="closeGhModal()" class="btn-sec">取消</button>
+        <button type="button" onclick="saveGhSettings()" class="btn-pri">儲存並同步</button>
       </div>
     </div>
   </div>
 
-  <!-- Toast 通知 -->
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200">
-    <div id="toastInner" class="px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-      <span id="toastMsg">已完成</span>
-    </div>
-  </div>
+  <!-- Toast -->
+  <div id="toast" class="toast">已完成</div>
 
   <script>
-    // ==================== 設定與常數 ====================
     const BODY_PARTS = [
-      { id: '胸', emoji: '🏋️', color: '#6366f1', bg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400', exercises: ['槓鈴臥推', '上斜啞鈴臥推', '啞鈴飛鳥', '器械夾胸', '雙槓臂屈伸', '伏地挺身'] },
-      { id: '背', emoji: '🦅', color: '#10b981', bg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400', exercises: ['引體向上', '滑輪下拉', '槓鈴划船', '坐姿划船', '單臂啞鈴划船', '面拉'] },
-      { id: '腿', emoji: '🦵', color: '#f59e0b', bg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400', exercises: ['槓鈴深蹲', '腿推機', '羅馬尼亞硬舉', '保加利亞分腿蹲', '腿伸展', '腿彎舉'] },
-      { id: '肩', emoji: '🛡️', color: '#ec4899', bg: 'bg-pink-500/15 text-pink-600 dark:text-pink-400', exercises: ['啞鈴肩推', '槓鈴過頭推舉', '啞鈴側平舉', '反向飛鳥', '阿諾推舉'] },
-      { id: '手臂', emoji: '💪', color: '#8b5cf6', bg: 'bg-violet-500/15 text-violet-600 dark:text-violet-400', exercises: ['啞鈴二頭彎舉', '槓鈴彎舉', '錘式彎舉', '滑輪三頭下壓', '過頭三頭伸展'] },
-      { id: '核心', emoji: '🔥', color: '#ef4444', bg: 'bg-rose-500/15 text-rose-600 dark:text-rose-400', exercises: ['捲腹', '懸垂舉腿', '棒式', '俄羅斯轉體', '健腹輪'] },
-      { id: '有氧', emoji: '🏃', color: '#06b6d4', bg: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400', exercises: ['跑步機', '飛輪', '划船機', '橢圓機', '跳繩', '快走'] }
+      { id: '胸', emoji: '🏋️', color: '#6366f1', bg: 'rgba(99,102,241,0.16)', exercises: ['槓鈴臥推', '上斜啞鈴臥推', '啞鈴飛鳥', '器械夾胸', '雙槓臂屈伸', '伏地挺身'] },
+      { id: '背', emoji: '🦅', color: '#10b981', bg: 'rgba(16,185,129,0.16)', exercises: ['引體向上', '滑輪下拉', '槓鈴划船', '坐姿划船', '單臂啞鈴划船', '面拉'] },
+      { id: '腿', emoji: '🦵', color: '#f59e0b', bg: 'rgba(245,158,11,0.16)', exercises: ['槓鈴深蹲', '腿推機', '羅馬尼亞硬舉', '保加利亞分腿蹲', '腿伸展', '腿彎舉'] },
+      { id: '肩', emoji: '🛡️', color: '#ec4899', bg: 'rgba(236,72,153,0.16)', exercises: ['啞鈴肩推', '槓鈴過頭推舉', '啞鈴側平舉', '反向飛鳥', '阿諾推舉'] },
+      { id: '手臂', emoji: '💪', color: '#8b5cf6', bg: 'rgba(139,92,246,0.16)', exercises: ['啞鈴二頭彎舉', '槓鈴彎舉', '錘式彎舉', '滑輪三頭下壓', '過頭三頭伸展'] },
+      { id: '核心', emoji: '🔥', color: '#ef4444', bg: 'rgba(239,68,68,0.16)', exercises: ['捲腹', '懸垂舉腿', '棒式', '俄羅斯轉體', '健腹輪'] },
+      { id: '有氧', emoji: '🏃', color: '#06b6d4', bg: 'rgba(6,182,212,0.16)', exercises: ['跑步機', '飛輪', '划船機', '橢圓機', '跳繩', '快走'] }
     ];
 
     const IS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
@@ -633,7 +776,6 @@
     const CUSTOM_EXERCISES_KEY = 'fitlog_custom_exercises_v1';
     const GH_CONFIG_KEY = 'fitlog_github_config_v1';
 
-    // ==================== 全域狀態 ====================
     let allRecords = [];
     let currentTab = 'add';
     let selectedPart = '胸';
@@ -645,13 +787,14 @@
     let historyFilterPart = '全部';
     let pendingDeleteId = null;
     let lastMatchedRecord = null;
+    let isComposing = false;
+    let exInputTimer = null;
+    let searchTimer = null;
 
-    // Chart 實例
     let trendChartInstance = null;
     let partChartInstance = null;
     let progressChartInstance = null;
 
-    // ==================== 初始化 ====================
     document.addEventListener('DOMContentLoaded', () => {
       initTheme();
       setQuickDate(0);
@@ -659,24 +802,50 @@
       selectBodyPart('胸');
       renderHistoryPartFilters();
       updateVolumePreview();
-      lucide.createIcons();
+      bindInputEvents();
 
       if (!IS_GAS) {
         document.getElementById('btnGhSettings').classList.remove('hidden');
         const cfg = getLocalGhConfig();
-        if (cfg.owner && cfg.repo && cfg.token) {
-          setSyncStatus('連線 GitHub 中...', 'bg-indigo-500');
-        } else {
-          setSyncStatus('本地預覽（點右上齒輪連 GitHub）', 'bg-amber-400');
-        }
+        setSyncStatus(
+          cfg.owner && cfg.repo && cfg.token ? '連線 GitHub 中...' : '本地預覽（點右上齒輪連 GitHub）',
+          cfg.owner && cfg.repo && cfg.token ? 'dot-busy' : 'dot-warn'
+        );
       }
       loadAllRecords(false);
     });
 
-    // ==================== 主題深淺色切換 ====================
+    function bindInputEvents() {
+      const exInput = document.getElementById('inputExercise');
+      exInput.addEventListener('compositionstart', () => { isComposing = true; });
+      exInput.addEventListener('compositionend', () => {
+        isComposing = false;
+        scheduleExerciseChange();
+      });
+      exInput.addEventListener('input', () => {
+        if (!isComposing) scheduleExerciseChange();
+      });
+      exInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !isComposing) {
+          e.preventDefault();
+          addCustomExercise();
+        }
+      });
+
+      const searchInput = document.getElementById('searchHistory');
+      searchInput.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(renderHistoryList, 160);
+      });
+    }
+
+    function scheduleExerciseChange() {
+      clearTimeout(exInputTimer);
+      exInputTimer = setTimeout(onExerciseInputChange, 140);
+    }
+
     function initTheme() {
       const saved = localStorage.getItem('fitlog_theme');
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       const isDark = saved ? saved === 'dark' : true;
       document.documentElement.classList.toggle('dark', isDark);
       updateThemeIcon(isDark);
@@ -686,55 +855,37 @@
       const isDark = document.documentElement.classList.toggle('dark');
       localStorage.setItem('fitlog_theme', isDark ? 'dark' : 'light');
       updateThemeIcon(isDark);
-      if (currentTab === 'charts') {
-        renderAllCharts();
-      }
+      if (currentTab === 'charts') renderAllCharts();
     }
 
     function updateThemeIcon(isDark) {
-      const icon = document.getElementById('themeIcon');
-      if (!icon) return;
-      icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
-      lucide.createIcons();
+      document.getElementById('iconSun').classList.toggle('hidden', !isDark);
+      document.getElementById('iconMoon').classList.toggle('hidden', isDark);
     }
 
-    // ==================== 分頁切換 ====================
     function switchTab(tab) {
       currentTab = tab;
       ['add', 'charts', 'history'].forEach((t) => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
-        const btn = document.getElementById('nav-' + t);
-        if (t === tab) {
-          btn.classList.add('text-indigo-600', 'dark:text-indigo-400', 'font-bold');
-          btn.classList.remove('text-slate-400', 'font-medium');
-        } else {
-          btn.classList.remove('text-indigo-600', 'dark:text-indigo-400', 'font-bold');
-          btn.classList.add('text-slate-400', 'font-medium');
-        }
+        document.getElementById('nav-' + t).classList.toggle('active', t === tab);
       });
-
-      if (tab === 'charts') {
-        renderAllCharts();
-      } else if (tab === 'history') {
-        renderHistoryList();
-      }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (tab === 'charts') renderAllCharts();
+      else if (tab === 'history') renderHistoryList();
+      window.scrollTo(0, 0);
     }
 
-    // ==================== GAS / GitHub 直連 / 本地預覽 API 封裝 ====================
+    // ==================== API 與同步 ====================
     function getLocalGhConfig() {
       try {
         const saved = JSON.parse(localStorage.getItem(GH_CONFIG_KEY) || '{}') || {};
-        // 若在 GitHub Pages 上自動推測 owner 與 repo
-        let inferredOwner = '';
-        let inferredRepo = '';
+        let owner = '', repo = '';
         if (location.hostname.endsWith('.github.io')) {
-          inferredOwner = location.hostname.replace('.github.io', '');
-          inferredRepo = (location.pathname.split('/').filter(Boolean)[0] || '');
+          owner = location.hostname.replace('.github.io', '');
+          repo = location.pathname.split('/').filter(Boolean)[0] || '';
         }
         return {
-          owner: saved.owner || inferredOwner,
-          repo: saved.repo || inferredRepo,
+          owner: saved.owner || owner,
+          repo: saved.repo || repo,
           branch: saved.branch || 'main',
           path: saved.path || 'data/records.json',
           token: saved.token || ''
@@ -751,15 +902,11 @@
       document.getElementById('ghBranch').value = cfg.branch;
       document.getElementById('ghPath').value = cfg.path;
       document.getElementById('ghToken').value = cfg.token;
-      const modal = document.getElementById('ghModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      document.getElementById('ghModal').classList.remove('hidden');
     }
 
     function closeGhModal() {
-      const modal = document.getElementById('ghModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+      document.getElementById('ghModal').classList.add('hidden');
     }
 
     function saveGhSettings() {
@@ -777,14 +924,15 @@
 
     function utf8ToBase64(str) {
       const bytes = new TextEncoder().encode(str);
-      let binary = '';
-      bytes.forEach((b) => { binary += String.fromCharCode(b); });
-      return btoa(binary);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
     }
 
     function base64ToUtf8(b64) {
-      const binary = atob((b64 || '').replace(/\s+/g, ''));
-      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      const bin = atob((b64 || '').replace(/\s+/g, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return new TextDecoder().decode(bytes);
     }
 
@@ -808,11 +956,7 @@
       };
 
       const saveFile = async (records, sha, message) => {
-        const body = {
-          message,
-          content: utf8ToBase64(JSON.stringify(records, null, 2) + '\n'),
-          branch: cfg.branch
-        };
+        const body = { message, content: utf8ToBase64(JSON.stringify(records, null, 2) + '\n'), branch: cfg.branch };
         if (sha) body.sha = sha;
         const r = await fetch(apiBase, {
           method: 'PUT',
@@ -825,7 +969,7 @@
 
       if (fnName === 'getAllRecords') {
         const file = await fetchFile();
-        return { success: true, storage: 'github', data: file.records };
+        return { success: true, data: file.records };
       }
       if (fnName === 'addRecord') {
         const file = await fetchFile();
@@ -842,14 +986,12 @@
         const file = await fetchFile();
         const vol = Math.round(Number(arg.weight) * Number(arg.reps) * Number(arg.sets) * 100) / 100;
         const updated = { ...arg, volume: vol };
-        const next = file.records.map((r) => (r.id === arg.id ? updated : r));
-        await saveFile(next, file.sha, `fix: 修改紀錄 ${updated.exercise} (${updated.date})`);
+        await saveFile(file.records.map((r) => (r.id === arg.id ? updated : r)), file.sha, `fix: 修改紀錄 ${updated.exercise} (${updated.date})`);
         return { success: true, data: updated };
       }
       if (fnName === 'deleteRecord') {
         const file = await fetchFile();
-        const next = file.records.filter((r) => r.id !== arg);
-        await saveFile(next, file.sha, `chore: 刪除紀錄 ${arg}`);
+        await saveFile(file.records.filter((r) => r.id !== arg), file.sha, `chore: 刪除紀錄 ${arg}`);
         return { success: true, id: arg };
       }
       return { success: false, error: '未知操作' };
@@ -861,38 +1003,24 @@
           const runner = google.script.run
             .withSuccessHandler(resolve)
             .withFailureHandler((err) => reject(new Error(err.message || '伺服器執行錯誤')));
-          if (arg !== undefined) {
-            runner[fnName](arg);
-          } else {
-            runner[fnName]();
-          }
+          arg !== undefined ? runner[fnName](arg) : runner[fnName]();
         });
       }
       const cfg = getLocalGhConfig();
-      if (cfg.owner && cfg.repo && cfg.token) {
-        return callDirectGitHub(fnName, arg);
-      }
-      return new Promise((resolve) => {
-        setTimeout(() => resolve(handleLocalMock(fnName, arg)), 180);
-      });
+      if (cfg.owner && cfg.repo && cfg.token) return callDirectGitHub(fnName, arg);
+      return new Promise((resolve) => setTimeout(() => resolve(handleLocalMock(fnName, arg)), 120));
     }
 
     function handleLocalMock(fnName, arg) {
       let list = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || 'null');
       if (!list) {
-        const today = getDateOffset(0);
         list = [
-          { id: 'DEMO-1', date: getDateOffset(-6), bodyPart: '胸', exercise: '槓鈴臥推', weight: 60, reps: 10, sets: 4, volume: 2400, notes: '熱身充分' },
-          { id: 'DEMO-2', date: getDateOffset(-4), bodyPart: '腿', exercise: '槓鈴深蹲', weight: 80, reps: 8, sets: 4, volume: 2560, notes: '狀態佳' },
-          { id: 'DEMO-3', date: getDateOffset(-2), bodyPart: '背', exercise: '滑輪下拉', weight: 50, reps: 12, sets: 4, volume: 2400, notes: '' },
-          { id: 'DEMO-4', date: today, bodyPart: '胸', exercise: '槓鈴臥推', weight: 65, reps: 8, sets: 4, volume: 2080, notes: '破紀錄' }
+          { id: 'DEMO-1', date: getDateOffset(-3), bodyPart: '胸', exercise: '槓鈴臥推', weight: 60, reps: 10, sets: 4, volume: 2400, notes: '' },
+          { id: 'DEMO-2', date: getDateOffset(-1), bodyPart: '有氧', exercise: '超慢跑', weight: 3, reps: 20, sets: 1, volume: 60, notes: '' }
         ];
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
       }
-
-      if (fnName === 'getAllRecords') {
-        return { success: true, data: list };
-      }
+      if (fnName === 'getAllRecords') return { success: true, data: list };
       if (fnName === 'addRecord') {
         const vol = Math.round(Number(arg.weight) * Number(arg.reps) * Number(arg.sets) * 100) / 100;
         const item = { ...arg, id: 'DEMO-' + Date.now(), volume: vol };
@@ -915,20 +1043,22 @@
       return { success: false, error: '未知操作' };
     }
 
+    function isCloudMode() {
+      if (IS_GAS) return true;
+      const cfg = getLocalGhConfig();
+      return !!(cfg.owner && cfg.repo && cfg.token);
+    }
+
     async function loadAllRecords(showFeedback) {
       const btn = document.getElementById('btnRefresh');
-      btn.classList.add('animate-spin');
-      const cfg = getLocalGhConfig();
-      const isCloud = IS_GAS || (cfg.owner && cfg.repo && cfg.token);
-      if (isCloud) setSyncStatus('GitHub 同步中...', 'bg-indigo-500');
-
+      btn.classList.add('spinning');
+      const cloud = isCloudMode();
+      if (cloud) setSyncStatus('GitHub 同步中...', 'dot-busy');
       try {
         const res = await callBackend('getAllRecords');
         if (!res.success) throw new Error(res.error);
         allRecords = res.data || [];
-        if (isCloud) {
-          setSyncStatus('GitHub 已同步 (' + allRecords.length + ' 筆)', 'bg-emerald-500');
-        }
+        if (cloud) setSyncStatus('GitHub 已同步 (' + allRecords.length + ' 筆)', 'dot-ok');
         renderExerciseChips(selectedPart);
         highlightMatchingChip(document.getElementById('inputExercise').value.trim());
         checkLastRecordHint();
@@ -936,45 +1066,38 @@
         if (currentTab === 'history') renderHistoryList();
         if (showFeedback) showToast('已重新同步最新資料');
       } catch (err) {
-        if (isCloud) setSyncStatus('同步失敗', 'bg-rose-500');
+        if (cloud) setSyncStatus('同步失敗', 'dot-err');
         showToast(err.message, true);
       } finally {
-        btn.classList.remove('animate-spin');
+        btn.classList.remove('spinning');
       }
     }
 
-    function setSyncStatus(text, dotClass) {
+    function setSyncStatus(text, dotCls) {
       document.getElementById('syncStatusText').textContent = text;
-      document.getElementById('syncStatusDot').className = 'w-1.5 h-1.5 rounded-full ' + dotClass;
+      document.getElementById('syncStatusDot').className = 'dot ' + dotCls;
     }
 
-    // ==================== 新增分頁互動邏輯 ====================
+    // ==================== 新增分頁 ====================
     function getDateOffset(days) {
       const d = new Date();
       d.setDate(d.getDate() + days);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     function setQuickDate(offset) {
       document.getElementById('inputDate').value = getDateOffset(offset);
     }
 
-    function renderBodyPartGrid() {
-      const grid = document.getElementById('bodyPartGrid');
-      grid.innerHTML = BODY_PARTS.map((p) => `
-        <button type="button" onclick="selectBodyPart('${p.id}')" id="part-card-${p.id}"
-          class="part-card flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border-2 border-transparent bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200/70 dark:hover:bg-slate-800 active:scale-95 transition">
-          <span class="text-2xl leading-none mb-1">${p.emoji}</span>
-          <span class="text-xs font-bold">${p.id}</span>
-        </button>
-      `).join('');
-    }
+    function isCardioPart(part) { return part === '有氧'; }
 
-    function isCardioPart(part) {
-      return part === '有氧';
+    function renderBodyPartGrid() {
+      document.getElementById('bodyPartGrid').innerHTML = BODY_PARTS.map((p) =>
+        `<button type="button" onclick="selectBodyPart('${p.id}')" id="part-card-${p.id}" class="part-card">
+          <span class="part-emoji">${p.emoji}</span>
+          <span class="part-name">${p.id}</span>
+        </button>`
+      ).join('');
     }
 
     function updateInputModeForPart(partId, prevPart) {
@@ -986,92 +1109,55 @@
       document.getElementById('repsLabel').textContent = cardio ? '分鐘數 (Min)' : '次數 (Reps)';
       document.getElementById('repsUnit').textContent = cardio ? '分' : '次';
 
-      const weightSteps = cardio ? [0.5, 1, 2] : [1, 2.5, 5];
+      const wSteps = cardio ? [0.5, 1, 2] : [1, 2.5, 5];
       document.getElementById('weightStepBtns').innerHTML =
-        '<span class="px-1.5 text-slate-400">步進</span>' +
-        weightSteps
-          .map(
-            (s) =>
-              `<button type="button" onclick="setWeightStep(${s})" data-step="${s}" class="step-btn px-2 py-0.5 rounded-md font-semibold transition">${s}</button>`
-          )
-          .join('');
+        '<span class="muted" style="padding:0 4px;">步進</span>' +
+        wSteps.map((s) => `<button type="button" onclick="setWeightStep(${s})" data-step="${s}" class="seg-btn step-btn">${s}</button>`).join('');
 
-      const repsQuick = cardio ? [15, 20, 30, 45] : [6, 8, 10, 12];
-      document.getElementById('repsQuickBtns').innerHTML = repsQuick
-        .map(
-          (v) =>
-            `<button type="button" onclick="setQuickValue('reps', ${v})" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">${v}</button>`
-        )
-        .join('');
+      const rQuick = cardio ? [15, 20, 30, 45] : [6, 8, 10, 12];
+      document.getElementById('repsQuickBtns').innerHTML =
+        rQuick.map((v) => `<button type="button" onclick="setQuickValue('reps',${v})" class="seg-btn">${v}</button>`).join('');
 
-      const inputWeight = document.getElementById('inputWeight');
-      const sliderWeight = document.getElementById('sliderWeight');
-      const inputReps = document.getElementById('inputReps');
-      const sliderReps = document.getElementById('sliderReps');
-      const inputSets = document.getElementById('inputSets');
-      const sliderSets = document.getElementById('sliderSets');
+      const iw = document.getElementById('inputWeight');
+      const sw = document.getElementById('sliderWeight');
+      const ir = document.getElementById('inputReps');
+      const sr = document.getElementById('sliderReps');
+      const is = document.getElementById('inputSets');
+      const ss = document.getElementById('sliderSets');
 
       if (cardio) {
-        inputWeight.step = '0.1';
-        sliderWeight.max = '30';
-        sliderReps.max = '120';
+        iw.step = '0.1'; sw.max = '30'; sr.max = '120';
         setWeightStep(0.5);
         if (!wasCardio) {
-          inputWeight.value = 3;
-          sliderWeight.value = 3;
-          inputReps.value = 30;
-          sliderReps.value = 30;
-          inputSets.value = 1;
-          sliderSets.value = 1;
+          iw.value = 3; sw.value = 3; ir.value = 30; sr.value = 30; is.value = 1; ss.value = 1;
         }
       } else {
-        inputWeight.step = '0.5';
-        sliderWeight.max = '200';
-        sliderReps.max = '30';
+        iw.step = '0.5'; sw.max = '200'; sr.max = '30';
         setWeightStep(2.5);
         if (wasCardio) {
-          inputWeight.value = 40;
-          sliderWeight.value = 40;
-          inputReps.value = 10;
-          sliderReps.value = 10;
-          inputSets.value = 4;
-          sliderSets.value = 4;
+          iw.value = 40; sw.value = 40; ir.value = 10; sr.value = 10; is.value = 4; ss.value = 4;
         }
       }
       updateVolumePreview();
     }
 
     function selectBodyPart(partId) {
-      const prevPart = selectedPart;
+      const prev = selectedPart;
       selectedPart = partId;
       document.getElementById('selectedPartLabel').textContent = '已選：' + partId;
-
       BODY_PARTS.forEach((p) => {
         const el = document.getElementById('part-card-' + p.id);
-        if (!el) return;
-        if (p.id === partId) {
-          el.classList.add('border-indigo-500', 'bg-indigo-50', 'dark:bg-indigo-950/60', 'text-indigo-600', 'dark:text-indigo-300', 'shadow-sm');
-          el.classList.remove('border-transparent', 'bg-slate-100', 'dark:bg-slate-800/80');
-        } else {
-          el.classList.remove('border-indigo-500', 'bg-indigo-50', 'dark:bg-indigo-950/60', 'text-indigo-600', 'dark:text-indigo-300', 'shadow-sm');
-          el.classList.add('border-transparent', 'bg-slate-100', 'dark:bg-slate-800/80');
-        }
+        if (el) el.classList.toggle('active', p.id === partId);
       });
-
-      updateInputModeForPart(partId, prevPart);
+      updateInputModeForPart(partId, prev);
       renderExerciseChips(partId);
       const partObj = BODY_PARTS.find((p) => p.id === partId);
-      if (partObj && partObj.exercises.length > 0) {
-        selectExerciseChip(partObj.exercises[0]);
-      }
+      if (partObj && partObj.exercises.length) selectExerciseChip(partObj.exercises[0]);
     }
 
     function getCustomExercisesMap() {
-      try {
-        return JSON.parse(localStorage.getItem(CUSTOM_EXERCISES_KEY) || '{}') || {};
-      } catch (e) {
-        return {};
-      }
+      try { return JSON.parse(localStorage.getItem(CUSTOM_EXERCISES_KEY) || '{}') || {}; }
+      catch (e) { return {}; }
     }
 
     function saveCustomExercise(partId, name) {
@@ -1091,21 +1177,27 @@
         ...(Array.isArray(customMap[partId]) ? customMap[partId] : []),
         ...allRecords.filter((r) => r.bodyPart === partId && r.exercise).map((r) => r.exercise)
       ];
-      extras.forEach((ex) => {
-        if (ex && !base.includes(ex)) base.push(ex);
-      });
+      extras.forEach((ex) => { if (ex && !base.includes(ex)) base.push(ex); });
       return base;
     }
 
     function renderExerciseChips(partId) {
       const list = getExercisesForPart(partId);
-      const container = document.getElementById('exerciseChips');
-      container.innerHTML = list.map((ex) => `
-        <button type="button" onclick="selectExerciseChip(this.dataset.ex)" data-ex="${escapeHtml(ex)}"
-          class="ex-chip px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/15 hover:text-indigo-600 dark:hover:text-indigo-300 active:scale-95 transition">
-          ${escapeHtml(ex)}
-        </button>
-      `).join('');
+      document.getElementById('exerciseChips').innerHTML = list.map((ex) =>
+        `<button type="button" onclick="selectExerciseChip(this.dataset.ex)" data-ex="${escapeHtml(ex)}" class="ex-chip">${escapeHtml(ex)}</button>`
+      ).join('');
+    }
+
+    function selectExerciseChip(exName) {
+      document.getElementById('inputExercise').value = exName;
+      highlightMatchingChip(exName);
+      checkLastRecordHint();
+    }
+
+    function onExerciseInputChange() {
+      const val = document.getElementById('inputExercise').value.trim();
+      highlightMatchingChip(val);
+      checkLastRecordHint();
     }
 
     function clearExerciseInput() {
@@ -1129,112 +1221,87 @@
       showToast('已加入自訂項目：' + name);
     }
 
-    function selectExerciseChip(exName) {
-      document.getElementById('inputExercise').value = exName;
-      highlightMatchingChip(exName);
-      checkLastRecordHint();
-    }
-
-    function onExerciseInputChange() {
-      const val = document.getElementById('inputExercise').value.trim();
-      highlightMatchingChip(val);
-      checkLastRecordHint();
-    }
-
     function highlightMatchingChip(val) {
       document.querySelectorAll('.ex-chip').forEach((btn) => {
-        const matched = btn.dataset.ex === val;
-        btn.classList.toggle('bg-indigo-500', matched);
-        btn.classList.toggle('text-white', matched);
-        btn.classList.toggle('bg-slate-100', !matched);
-        btn.classList.toggle('dark:bg-slate-800', !matched);
+        btn.classList.toggle('active', btn.dataset.ex === val);
       });
     }
 
     function checkLastRecordHint() {
       const ex = document.getElementById('inputExercise').value.trim();
       const box = document.getElementById('lastRecordHint');
-      if (!ex || allRecords.length === 0) {
+      if (!ex || !allRecords.length) {
         box.classList.add('hidden');
-        box.classList.remove('flex');
         lastMatchedRecord = null;
         return;
       }
-
-      const matched = allRecords
-        .filter((r) => r.exercise === ex)
-        .sort((a, b) => (b.date > a.date ? 1 : -1));
-
-      if (matched.length > 0) {
-        lastMatchedRecord = matched[0];
-        const isCardio = isCardioPart(lastMatchedRecord.bodyPart) || isCardioPart(selectedPart);
-        document.getElementById('lastRecordText').textContent = isCardio
-          ? `上次 (${lastMatchedRecord.date})：${lastMatchedRecord.weight} km ｜ ${lastMatchedRecord.reps} 分鐘 × ${lastMatchedRecord.sets} 組`
-          : `上次 (${lastMatchedRecord.date})：${lastMatchedRecord.weight} kg × ${lastMatchedRecord.reps} 次 × ${lastMatchedRecord.sets} 組`;
+      let latest = null;
+      for (let i = 0; i < allRecords.length; i++) {
+        const r = allRecords[i];
+        if (r.exercise === ex && (!latest || r.date >= latest.date)) latest = r;
+      }
+      if (latest) {
+        lastMatchedRecord = latest;
+        const cardio = isCardioPart(latest.bodyPart) || isCardioPart(selectedPart);
+        document.getElementById('lastRecordText').textContent = cardio
+          ? `上次 (${latest.date})：${latest.weight} km ｜ ${latest.reps} 分鐘 × ${latest.sets} 組`
+          : `上次 (${latest.date})：${latest.weight} kg × ${latest.reps} 次 × ${latest.sets} 組`;
         box.classList.remove('hidden');
-        box.classList.add('flex');
       } else {
         lastMatchedRecord = null;
         box.classList.add('hidden');
-        box.classList.remove('flex');
       }
     }
 
     function applyLastRecord() {
       if (!lastMatchedRecord) return;
-      const maxW = Number(document.getElementById('sliderWeight').max) || 200;
-      const maxR = Number(document.getElementById('sliderReps').max) || 30;
-      const maxS = Number(document.getElementById('sliderSets').max) || 12;
+      blurActiveInput();
+      const sw = document.getElementById('sliderWeight');
+      const sr = document.getElementById('sliderReps');
+      const ss = document.getElementById('sliderSets');
       document.getElementById('inputWeight').value = lastMatchedRecord.weight;
-      document.getElementById('sliderWeight').value = Math.min(maxW, lastMatchedRecord.weight);
+      sw.value = Math.min(Number(sw.max) || 200, lastMatchedRecord.weight);
       document.getElementById('inputReps').value = lastMatchedRecord.reps;
-      document.getElementById('sliderReps').value = Math.min(maxR, lastMatchedRecord.reps);
+      sr.value = Math.min(Number(sr.max) || 30, lastMatchedRecord.reps);
       document.getElementById('inputSets').value = lastMatchedRecord.sets;
-      document.getElementById('sliderSets').value = Math.min(maxS, lastMatchedRecord.sets);
+      ss.value = Math.min(Number(ss.max) || 12, lastMatchedRecord.sets);
       updateVolumePreview();
       showToast('已套用上次數據');
+    }
+
+    function blurActiveInput() {
+      const el = document.activeElement;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) el.blur();
     }
 
     function setWeightStep(step) {
       weightStep = step;
       document.getElementById('sliderWeight').step = step;
       document.querySelectorAll('.step-btn').forEach((b) => {
-        const active = Number(b.dataset.step) === step;
-        b.classList.toggle('bg-indigo-500', active);
-        b.classList.toggle('text-white', active);
+        b.classList.toggle('active', Number(b.dataset.step) === step);
       });
-    }
-
-    function blurActiveInput() {
-      const el = document.activeElement;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
-        el.blur();
-      }
     }
 
     function adjustWeight(dir) {
       blurActiveInput();
       const input = document.getElementById('inputWeight');
       const slider = document.getElementById('sliderWeight');
-      const maxW = Number(slider.max) || 200;
       let val = Number(input.value) || 0;
       val = Math.max(0, Math.round((val + dir * weightStep) * 100) / 100);
       input.value = val;
-      slider.value = Math.min(maxW, val);
+      slider.value = Math.min(Number(slider.max) || 200, val);
       updateVolumePreview();
     }
 
     function adjustField(field, delta) {
       blurActiveInput();
       const cap = field === 'reps' ? 'Reps' : 'Sets';
-      const slider = document.getElementById('slider' + cap);
-      const maxSlider = Number(slider.max) || (field === 'reps' ? 30 : 12);
       const input = document.getElementById('input' + cap);
+      const slider = document.getElementById('slider' + cap);
       const cur = parseInt(input.value, 10);
-      const base = isNaN(cur) ? 1 : cur;
-      const val = Math.max(1, base + delta);
+      const val = Math.max(1, (isNaN(cur) ? 1 : cur) + delta);
       input.value = val;
-      slider.value = Math.min(maxSlider, val);
+      slider.value = Math.min(Number(slider.max) || 30, val);
       updateVolumePreview();
     }
 
@@ -1242,26 +1309,22 @@
       blurActiveInput();
       const cap = field === 'reps' ? 'Reps' : 'Sets';
       const slider = document.getElementById('slider' + cap);
-      const maxSlider = Number(slider.max) || val;
       document.getElementById('input' + cap).value = val;
-      slider.value = Math.min(maxSlider, val);
+      slider.value = Math.min(Number(slider.max) || val, val);
       updateVolumePreview();
     }
 
     function syncFromSlider(field) {
-      const map = { weight: 'Weight', reps: 'Reps', sets: 'Sets' };
-      const cap = map[field];
+      const cap = field === 'weight' ? 'Weight' : (field === 'reps' ? 'Reps' : 'Sets');
       document.getElementById('input' + cap).value = document.getElementById('slider' + cap).value;
       updateVolumePreview();
     }
 
     function syncFromNumber(field) {
-      const map = { weight: 'Weight', reps: 'Reps', sets: 'Sets' };
-      const cap = map[field];
+      const cap = field === 'weight' ? 'Weight' : (field === 'reps' ? 'Reps' : 'Sets');
       const slider = document.getElementById('slider' + cap);
-      const max = Number(slider.max) || 200;
       const val = Number(document.getElementById('input' + cap).value) || 0;
-      slider.value = Math.min(max, Math.max(0, val));
+      slider.value = Math.min(Number(slider.max) || 200, Math.max(0, val));
       updateVolumePreview();
     }
 
@@ -1272,29 +1335,34 @@
       input.value = cur ? cur + '、' + tag : tag;
     }
 
+    function fmtNum(n) {
+      const parts = String(n).split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return parts.join('.');
+    }
+
     function updateVolumePreview() {
       const w = Number(document.getElementById('inputWeight').value) || 0;
       const r = Number(document.getElementById('inputReps').value) || 0;
       const s = Number(document.getElementById('inputSets').value) || 0;
-      const cardio = isCardioPart(selectedPart);
-
-      if (cardio) {
-        const totalDist = Math.round(w * s * 100) / 100;
-        const totalMin = Math.round(r * s * 100) / 100;
+      if (isCardioPart(selectedPart)) {
+        const dist = Math.round(w * s * 100) / 100;
+        const mins = Math.round(r * s * 100) / 100;
         document.getElementById('volumePreviewTitle').textContent = '預估本次有氧總距離';
-        document.getElementById('volumeFormula').textContent = `${w} km × ${s} 組（共 ${totalMin} 分鐘）`;
-        document.getElementById('previewVolume').textContent = totalDist.toLocaleString('zh-TW');
+        document.getElementById('volumeFormula').textContent = `${w} km × ${s} 組（共 ${mins} 分鐘）`;
+        document.getElementById('previewVolume').textContent = fmtNum(dist);
         document.getElementById('volumePreviewUnit').textContent = 'km';
       } else {
         const vol = Math.round(w * r * s * 100) / 100;
         document.getElementById('volumePreviewTitle').textContent = '預估本次總訓練量';
         document.getElementById('volumeFormula').textContent = `${w} kg × ${r} 次 × ${s} 組`;
-        document.getElementById('previewVolume').textContent = vol.toLocaleString('zh-TW');
+        document.getElementById('previewVolume').textContent = fmtNum(vol);
         document.getElementById('volumePreviewUnit').textContent = 'kg';
       }
     }
 
     async function submitNewRecord() {
+      blurActiveInput();
       const date = document.getElementById('inputDate').value || getDateOffset(0);
       const exercise = document.getElementById('inputExercise').value.trim();
       const weight = Number(document.getElementById('inputWeight').value) || 0;
@@ -1304,31 +1372,26 @@
 
       if (!exercise) {
         showToast('請輸入或點選運動項目', true);
-        document.getElementById('inputExercise').focus();
         return;
       }
 
       const btn = document.getElementById('btnSubmit');
+      const btnText = document.getElementById('btnSubmitText');
       btn.disabled = true;
-      btn.innerHTML = '<span>儲存中...</span>';
+      btnText.textContent = '儲存中...';
 
       try {
-        const res = await callBackend('addRecord', {
-          date,
-          bodyPart: selectedPart,
-          exercise,
-          weight,
-          reps,
-          sets,
-          notes
-        });
+        const res = await callBackend('addRecord', { date, bodyPart: selectedPart, exercise, weight, reps, sets, notes });
         if (!res.success) throw new Error(res.error);
 
         allRecords.push(res.data);
+        const existingChips = getExercisesForPart(selectedPart);
         saveCustomExercise(selectedPart, exercise);
-        renderExerciseChips(selectedPart);
+        if (!existingChips.includes(exercise)) {
+          renderExerciseChips(selectedPart);
+        }
         highlightMatchingChip(exercise);
-        if (IS_GAS) setSyncStatus('已同步 (' + allRecords.length + ' 筆)', 'bg-emerald-500');
+        if (isCloudMode()) setSyncStatus('GitHub 已同步 (' + allRecords.length + ' 筆)', 'dot-ok');
         document.getElementById('inputNotes').value = '';
         checkLastRecordHint();
         showToast('已成功新增：' + exercise);
@@ -1336,32 +1399,26 @@
         showToast(err.message, true);
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i data-lucide="check-circle-2" class="w-5 h-5"></i><span>儲存本次訓練紀錄</span>';
-        lucide.createIcons();
+        btnText.textContent = '✓ 儲存本次訓練紀錄';
       }
     }
 
-    // ==================== 圖表分頁邏輯 ====================
-    function isDarkMode() {
-      return document.documentElement.classList.contains('dark');
-    }
-
+    // ==================== 圖表分頁 ====================
+    function isDarkMode() { return document.documentElement.classList.contains('dark'); }
     function getChartColors() {
       const dark = isDarkMode();
       return {
         text: dark ? '#94a3b8' : '#64748b',
-        grid: dark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.07)'
+        grid: dark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)'
       };
     }
 
     function renderAllCharts() {
       renderKpiCards();
-
       const hasData = allRecords.length > 0;
       document.getElementById('chartsEmptyState').classList.toggle('hidden', hasData);
       document.getElementById('chartsContent').classList.toggle('hidden', !hasData);
-      if (!hasData) return;
-
+      if (!hasData || typeof Chart === 'undefined') return;
       renderTrendChart();
       renderPartChart();
       populateExerciseSelect();
@@ -1369,71 +1426,50 @@
     }
 
     function renderKpiCards() {
-      // 1. 本週訓練天數（週一至週日）
       const now = new Date();
-      const dayOfWeek = (now.getDay() + 6) % 7; // 週一=0, 週日=6
+      const dayOfWeek = (now.getDay() + 6) % 7;
       const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek);
       const mondayStr = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+      const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-      const weekDaysSet = new Set();
-      const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      let monthVolume = 0;
-      let maxWeight = 0;
-      let maxExercise = '尚無紀錄';
+      const weekDays = new Set();
+      let monthVol = 0, maxW = 0, maxEx = '尚無紀錄';
 
       allRecords.forEach((r) => {
-        if (r.date >= mondayStr) {
-          weekDaysSet.add(r.date);
-        }
+        if (r.date >= mondayStr) weekDays.add(r.date);
         if (!isCardioPart(r.bodyPart)) {
-          if (r.date.startsWith(currentMonthPrefix)) {
-            monthVolume += Number(r.volume) || 0;
-          }
-          if (Number(r.weight) > maxWeight) {
-            maxWeight = Number(r.weight);
-            maxExercise = r.exercise;
-          }
+          if (r.date.startsWith(monthPrefix)) monthVol += Number(r.volume) || 0;
+          if (Number(r.weight) > maxW) { maxW = Number(r.weight); maxEx = r.exercise; }
         }
       });
 
-      document.getElementById('kpiWeekDays').textContent = weekDaysSet.size;
-      document.getElementById('kpiMonthVolume').textContent = Math.round(monthVolume).toLocaleString('zh-TW');
-      document.getElementById('kpiMaxWeight').textContent = maxWeight;
-      document.getElementById('kpiMaxExercise').textContent = maxExercise;
+      document.getElementById('kpiWeekDays').textContent = weekDays.size;
+      document.getElementById('kpiMonthVolume').textContent = fmtNum(Math.round(monthVol));
+      document.getElementById('kpiMaxWeight').textContent = maxW;
+      document.getElementById('kpiMaxExercise').textContent = maxEx;
     }
 
-    function setTrendCategory(category) {
-      trendCategory = category;
+    function setTrendCategory(cat) {
+      trendCategory = cat;
       document.querySelectorAll('.tcat-btn').forEach((b) => {
-        const active = b.dataset.tcat === category;
-        b.classList.toggle('bg-indigo-500', active && category === 'strength');
-        b.classList.toggle('bg-cyan-500', active && category === 'cardio');
-        b.classList.toggle('text-white', active);
+        const active = b.dataset.tcat === cat;
+        b.classList.toggle('active', active && cat === 'strength');
+        b.classList.toggle('active-cyan', active && cat === 'cardio');
       });
-      const sub = document.getElementById('trendSubtitle');
-      if (sub) {
-        sub.textContent = category === 'cardio'
-          ? '依日期統計每日有氧總距離 (km)'
-          : '依日期統計每日重訓總訓練量 (kg)';
-      }
+      document.getElementById('trendSubtitle').textContent =
+        cat === 'cardio' ? '依日期統計每日有氧總距離 (km)' : '依日期統計每日重訓總訓練量 (kg)';
       renderTrendChart();
     }
 
     function setTrendRange(range) {
       trendRange = range;
-      document.querySelectorAll('.range-btn').forEach((b) => {
-        const active = b.dataset.range === range;
-        b.classList.toggle('bg-indigo-500', active);
-        b.classList.toggle('text-white', active);
-      });
+      document.querySelectorAll('.range-btn').forEach((b) => b.classList.toggle('active', b.dataset.range === range));
       renderTrendChart();
     }
 
     function toggleTrendType() {
       trendChartType = trendChartType === 'line' ? 'bar' : 'line';
-      const icon = document.querySelector('#btnTrendType i');
-      icon.setAttribute('data-lucide', trendChartType === 'line' ? 'bar-chart-2' : 'trending-up');
-      lucide.createIcons();
+      document.getElementById('btnTrendType').textContent = trendChartType === 'line' ? '柱狀' : '折線';
       renderTrendChart();
     }
 
@@ -1447,73 +1483,54 @@
 
       const isCardioMode = trendCategory === 'cardio';
       const unit = isCardioMode ? 'km' : 'kg';
-      const accentHex = isCardioMode ? '#06b6d4' : '#6366f1';
-      const accentRgbaStart = isCardioMode ? 'rgba(6, 182, 212, 0.45)' : 'rgba(99, 102, 241, 0.45)';
-      const accentRgbaEnd = isCardioMode ? 'rgba(6, 182, 212, 0.02)' : 'rgba(99, 102, 241, 0.02)';
-      const accentBar = isCardioMode ? 'rgba(6, 182, 212, 0.8)' : 'rgba(99, 102, 241, 0.8)';
+      const color = isCardioMode ? '#06b6d4' : '#6366f1';
+      const fillBg = isCardioMode ? 'rgba(6,182,212,0.22)' : 'rgba(99,102,241,0.22)';
+      const barBg = isCardioMode ? 'rgba(6,182,212,0.8)' : 'rgba(99,102,241,0.8)';
 
       const dateMap = {};
       allRecords.forEach((r) => {
         if (r.date < cutoff) return;
-        const recIsCardio = isCardioPart(r.bodyPart);
-        if (isCardioMode && !recIsCardio) return;
-        if (!isCardioMode && recIsCardio) return;
-
-        const val = isCardioMode
-          ? (Number(r.weight) || 0) * (Number(r.sets) || 1)
-          : (Number(r.volume) || 0);
+        const rc = isCardioPart(r.bodyPart);
+        if (isCardioMode !== rc) return;
+        const val = isCardioMode ? (Number(r.weight) || 0) * (Number(r.sets) || 1) : (Number(r.volume) || 0);
         dateMap[r.date] = (dateMap[r.date] || 0) + val;
       });
 
-      const sortedDates = Object.keys(dateMap).sort();
-      const labels = sortedDates.map((d) => d.slice(5)); // MM-DD
-      const values = sortedDates.map((d) =>
-        isCardioMode ? Math.round(dateMap[d] * 100) / 100 : Math.round(dateMap[d])
-      );
-
+      const dates = Object.keys(dateMap).sort();
+      const labels = dates.map((d) => d.slice(5));
+      const values = dates.map((d) => isCardioMode ? Math.round(dateMap[d] * 100) / 100 : Math.round(dateMap[d]));
       const colors = getChartColors();
-      const gradient = ctx.createLinearGradient(0, 0, 0, 220);
-      gradient.addColorStop(0, accentRgbaStart);
-      gradient.addColorStop(1, accentRgbaEnd);
 
       trendChartInstance = new Chart(ctx, {
         type: trendChartType,
         data: {
           labels: labels.length ? labels : ['無資料'],
           datasets: [{
-            label: isCardioMode ? '有氧總距離 (km)' : '重訓總訓練量 (kg)',
             data: values.length ? values : [0],
-            borderColor: accentHex,
-            backgroundColor: trendChartType === 'line' ? gradient : accentBar,
+            borderColor: color,
+            backgroundColor: trendChartType === 'line' ? fillBg : barBg,
             borderWidth: 2.5,
             borderRadius: 6,
             fill: trendChartType === 'line',
             tension: 0.35,
             pointRadius: 4,
-            pointBackgroundColor: accentHex
+            pointBackgroundColor: color
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: false,
           plugins: {
             legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: (c) => ` ${Number(c.parsed.y).toLocaleString('zh-TW')} ${unit}`
-              }
-            }
+            tooltip: { callbacks: { label: (c) => ` ${fmtNum(c.parsed.y)} ${unit}` } }
           },
           scales: {
             x: { grid: { display: false }, ticks: { color: colors.text, font: { size: 11 } } },
             y: {
               beginAtZero: true,
               grid: { color: colors.grid },
-              ticks: {
-                color: colors.text,
-                font: { size: 11 },
-                callback: (v) => `${v} ${unit}`
-              }
+              ticks: { color: colors.text, font: { size: 11 }, callback: (v) => `${v} ${unit}` }
             }
           }
         }
@@ -1522,11 +1539,7 @@
 
     function setPartMetric(metric) {
       partMetric = metric;
-      document.querySelectorAll('.metric-btn').forEach((b) => {
-        const active = b.dataset.metric === metric;
-        b.classList.toggle('bg-indigo-500', active);
-        b.classList.toggle('text-white', active);
-      });
+      document.querySelectorAll('.metric-btn').forEach((b) => b.classList.toggle('active', b.dataset.metric === metric));
       renderPartChart();
     }
 
@@ -1536,59 +1549,42 @@
 
       const totals = {};
       BODY_PARTS.forEach((p) => { totals[p.id] = 0; });
-
       allRecords.forEach((r) => {
-        const key = totals.hasOwnProperty(r.bodyPart) ? r.bodyPart : r.bodyPart || '其他';
-        const val = partMetric === 'sets' ? (Number(r.sets) || 0) : (Number(r.volume) || 0);
-        totals[key] = (totals[key] || 0) + val;
+        const k = Object.prototype.hasOwnProperty.call(totals, r.bodyPart) ? r.bodyPart : (r.bodyPart || '其他');
+        totals[k] = (totals[k] || 0) + (partMetric === 'sets' ? (Number(r.sets) || 0) : (Number(r.volume) || 0));
       });
 
-      const activeEntries = Object.entries(totals).filter(([, v]) => v > 0);
-      const labels = activeEntries.map(([k]) => k);
-      const data = activeEntries.map(([, v]) => Math.round(v));
-      const bgColors = labels.map((l) => {
-        const found = BODY_PARTS.find((p) => p.id === l);
-        return found ? found.color : '#64748b';
-      });
-
+      const entries = Object.entries(totals).filter(([, v]) => v > 0);
+      const labels = entries.map(([k]) => k);
+      const data = entries.map(([, v]) => Math.round(v));
+      const bgColors = labels.map((l) => (BODY_PARTS.find((p) => p.id === l) || {}).color || '#64748b');
       const colors = getChartColors();
+
       partChartInstance = new Chart(ctx, {
         type: 'doughnut',
         data: {
           labels,
-          datasets: [{
-            data,
-            backgroundColor: bgColors,
-            borderWidth: 2,
-            borderColor: isDarkMode() ? '#0f172a' : '#ffffff'
-          }]
+          datasets: [{ data, backgroundColor: bgColors, borderWidth: 2, borderColor: isDarkMode() ? '#0f172a' : '#ffffff' }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: false,
           cutout: '62%',
           plugins: {
-            legend: {
-              position: 'right',
-              labels: { color: colors.text, boxWidth: 10, padding: 10, font: { size: 11 } }
-            },
-            tooltip: {
-              callbacks: {
-                label: (c) => ` ${c.label}: ${Number(c.parsed).toLocaleString('zh-TW')} ${partMetric === 'sets' ? '組' : 'kg'}`
-              }
-            }
+            legend: { position: 'right', labels: { color: colors.text, boxWidth: 10, padding: 10, font: { size: 11 } } },
+            tooltip: { callbacks: { label: (c) => ` ${c.label}: ${fmtNum(c.parsed)} ${partMetric === 'sets' ? '組' : 'kg'}` } }
           }
         }
       });
 
-      // 最多與最少肌群提示
-      const sorted = [...activeEntries].sort((a, b) => b[1] - a[1]);
+      const sorted = [...entries].sort((a, b) => b[1] - a[1]);
       const insightEl = document.getElementById('partInsight');
-      if (sorted.length > 0) {
+      if (sorted.length) {
         const top = sorted[0][0];
         const untouched = BODY_PARTS.map((p) => p.id).filter((id) => !totals[id]);
-        const least = untouched.length > 0 ? untouched[0] + ' (尚未訓練)' : sorted[sorted.length - 1][0];
-        insightEl.innerHTML = `<span>最多：<strong class="text-indigo-500">${top}</strong></span><span>可加強：<strong class="text-amber-500">${least}</strong></span>`;
+        const least = untouched.length ? untouched[0] + ' (尚未訓練)' : sorted[sorted.length - 1][0];
+        insightEl.innerHTML = `<span>最多：<strong style="color:var(--brand)">${top}</strong></span><span>可加強：<strong style="color:var(--amber)">${least}</strong></span>`;
       } else {
         insightEl.innerHTML = '';
       }
@@ -1596,54 +1592,37 @@
 
     function populateExerciseSelect() {
       const select = document.getElementById('selectExerciseProgress');
-      const prevVal = select.value;
-
+      const prev = select.value;
       const countMap = {};
-      allRecords.forEach((r) => {
-        if (!r.exercise) return;
-        countMap[r.exercise] = (countMap[r.exercise] || 0) + 1;
-      });
-
-      const exercises = Object.keys(countMap).sort((a, b) => countMap[b] - countMap[a]);
-      select.innerHTML = exercises.map((ex) => `<option value="${escapeHtml(ex)}">${escapeHtml(ex)} (${countMap[ex]})</option>`).join('');
-
-      if (prevVal && exercises.includes(prevVal)) {
-        select.value = prevVal;
-      }
+      allRecords.forEach((r) => { if (r.exercise) countMap[r.exercise] = (countMap[r.exercise] || 0) + 1; });
+      const list = Object.keys(countMap).sort((a, b) => countMap[b] - countMap[a]);
+      select.innerHTML = list.map((ex) => `<option value="${escapeHtml(ex)}">${escapeHtml(ex)} (${countMap[ex]})</option>`).join('');
+      if (prev && list.includes(prev)) select.value = prev;
     }
 
     function renderProgressChart() {
       const ctx = document.getElementById('progressChart').getContext('2d');
       if (progressChartInstance) progressChartInstance.destroy();
 
-      const selectedEx = document.getElementById('selectExerciseProgress').value;
+      const ex = document.getElementById('selectExerciseProgress').value;
       const statsEl = document.getElementById('progressStats');
-      if (!selectedEx) {
-        statsEl.textContent = '尚無動作資料';
-        return;
-      }
+      if (!ex) { statsEl.textContent = '尚無動作資料'; return; }
 
-      // 依日期取當天該動作最大重量 / 最遠距離
-      const matchedRecords = allRecords.filter((r) => r.exercise === selectedEx);
-      const isCardioEx = matchedRecords.length > 0 && isCardioPart(matchedRecords[0].bodyPart);
+      const matched = allRecords.filter((r) => r.exercise === ex);
+      const isCardioEx = matched.length > 0 && isCardioPart(matched[0].bodyPart);
       const unit = isCardioEx ? 'km' : 'kg';
 
-      const dayMaxMap = {};
-      matchedRecords.forEach((r) => {
+      const dayMax = {};
+      matched.forEach((r) => {
         const w = Number(r.weight) || 0;
-        if (!dayMaxMap[r.date] || w > dayMaxMap[r.date]) {
-          dayMaxMap[r.date] = w;
-        }
+        if (dayMax[r.date] === undefined || w > dayMax[r.date]) dayMax[r.date] = w;
       });
-
-      const dates = Object.keys(dayMaxMap).sort();
-      const weights = dates.map((d) => dayMaxMap[d]);
-      const maxW = weights.length ? Math.max(...weights) : 0;
-      const diff = weights.length >= 2 ? Math.round((weights[weights.length - 1] - weights[0]) * 10) / 10 : 0;
+      const dates = Object.keys(dayMax).sort();
+      const vals = dates.map((d) => dayMax[d]);
+      const maxW = vals.length ? Math.max(...vals) : 0;
+      const diff = vals.length >= 2 ? Math.round((vals[vals.length - 1] - vals[0]) * 100) / 100 : 0;
       const diffStr = diff > 0 ? `+${diff} ${unit}` : (diff < 0 ? `${diff} ${unit}` : '持平');
-      statsEl.textContent = isCardioEx
-        ? `最遠紀錄: ${maxW} km ｜ 變化: ${diffStr}`
-        : `最高 PR: ${maxW} kg ｜ 成長: ${diffStr}`;
+      statsEl.textContent = isCardioEx ? `最遠紀錄: ${maxW} km ｜ 變化: ${diffStr}` : `最高 PR: ${maxW} kg ｜ 成長: ${diffStr}`;
 
       const colors = getChartColors();
       progressChartInstance = new Chart(ctx, {
@@ -1651,10 +1630,9 @@
         data: {
           labels: dates.map((d) => d.slice(5)),
           datasets: [{
-            label: isCardioEx ? '距離 (km)' : '最大重量 (kg)',
-            data: weights,
+            data: vals,
             borderColor: '#10b981',
-            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+            backgroundColor: 'rgba(16,185,129,0.16)',
             borderWidth: 2.5,
             fill: true,
             tension: 0.3,
@@ -1665,40 +1643,25 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: false,
           plugins: {
             legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: (c) => ` ${c.parsed.y} ${unit}`
-              }
-            }
+            tooltip: { callbacks: { label: (c) => ` ${c.parsed.y} ${unit}` } }
           },
           scales: {
             x: { grid: { display: false }, ticks: { color: colors.text, font: { size: 11 } } },
-            y: {
-              beginAtZero: false,
-              grid: { color: colors.grid },
-              ticks: { color: colors.text, font: { size: 11 } }
-            }
+            y: { beginAtZero: false, grid: { color: colors.grid }, ticks: { color: colors.text, font: { size: 11 } } }
           }
         }
       });
     }
 
-    // ==================== 歷史紀錄分頁邏輯 ====================
+    // ==================== 歷史紀錄 ====================
     function renderHistoryPartFilters() {
-      const container = document.getElementById('historyPartFilters');
       const items = ['全部', ...BODY_PARTS.map((p) => p.id)];
-      container.innerHTML = items.map((p) => `
-        <button onclick="setHistoryPartFilter('${p}')" data-hpart="${p}"
-          class="hpart-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition ${
-            p === historyFilterPart
-              ? 'bg-indigo-500 text-white'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-          }">
-          ${p}
-        </button>
-      `).join('');
+      document.getElementById('historyPartFilters').innerHTML = items.map((p) =>
+        `<button type="button" onclick="setHistoryPartFilter('${p}')" class="filter-pill ${p === historyFilterPart ? 'active' : ''}">${p}</button>`
+      ).join('');
     }
 
     function setHistoryPartFilter(part) {
@@ -1709,7 +1672,6 @@
 
     function renderHistoryList() {
       const kw = (document.getElementById('searchHistory').value || '').trim().toLowerCase();
-
       const filtered = allRecords
         .filter((r) => {
           if (historyFilterPart !== '全部' && r.bodyPart !== historyFilterPart) return false;
@@ -1721,85 +1683,59 @@
             (r.date || '').includes(kw)
           );
         })
-        .sort((a, b) => {
-          if (b.date !== a.date) return b.date > a.date ? 1 : -1;
-          return b.id > a.id ? 1 : -1;
-        });
+        .sort((a, b) => (b.date !== a.date ? (b.date > a.date ? 1 : -1) : (b.id > a.id ? 1 : -1)));
 
       const totalVol = filtered.reduce((acc, r) => acc + (isCardioPart(r.bodyPart) ? 0 : (Number(r.volume) || 0)), 0);
-      const totalCardioKm = filtered.reduce((acc, r) => acc + (isCardioPart(r.bodyPart) ? (Number(r.weight) || 0) * (Number(r.sets) || 1) : 0), 0);
+      const totalKm = filtered.reduce((acc, r) => acc + (isCardioPart(r.bodyPart) ? (Number(r.weight) || 0) * (Number(r.sets) || 1) : 0), 0);
+
       document.getElementById('historyCountText').textContent = `共 ${filtered.length} 筆紀錄`;
       document.getElementById('historyVolumeText').textContent =
         historyFilterPart === '有氧'
-          ? `累計距離 ${Math.round(totalCardioKm * 100) / 100} km`
-          : `重訓總容量 ${Math.round(totalVol).toLocaleString('zh-TW')} kg`;
+          ? `累計距離 ${Math.round(totalKm * 100) / 100} km`
+          : `重訓總容量 ${fmtNum(Math.round(totalVol))} kg`;
 
       const listEl = document.getElementById('historyList');
-      if (filtered.length === 0) {
-        listEl.innerHTML = `
-          <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800 text-slate-400 text-sm">
-            沒有符合條件的健身紀錄
-          </div>`;
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="card empty-box">沒有符合條件的健身紀錄</div>';
         return;
       }
 
       listEl.innerHTML = filtered.map((r) => {
-        const partObj = BODY_PARTS.find((p) => p.id === r.bodyPart);
-        const badgeClass = partObj ? partObj.bg : 'bg-slate-100 dark:bg-slate-800 text-slate-600';
-        const emoji = partObj ? partObj.emoji : '🏋️';
+        const p = BODY_PARTS.find((x) => x.id === r.bodyPart);
+        const bg = p ? p.bg : 'var(--surface-2)';
+        const col = p ? p.color : 'var(--text)';
+        const emoji = p ? p.emoji : '🏋️';
         const cardio = isCardioPart(r.bodyPart);
-        const totalDist = Math.round((Number(r.weight) || 0) * (Number(r.sets) || 1) * 100) / 100;
-        const totalMin = Math.round((Number(r.reps) || 0) * (Number(r.sets) || 1) * 100) / 100;
-        const detailHtml = cardio
-          ? `<span class="font-semibold text-slate-700 dark:text-slate-200">
-               <strong class="text-base">${r.weight}</strong> km ｜ <strong>${r.reps}</strong> 分鐘 × <strong>${r.sets}</strong> 組
-             </span>
-             <span class="px-2 py-0.5 rounded-md bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 font-bold">
-               共 ${totalDist} km / ${totalMin} 分
-             </span>`
-          : `<span class="font-semibold text-slate-700 dark:text-slate-200">
-               <strong class="text-base">${r.weight}</strong> kg × <strong>${r.reps}</strong> 次 × <strong>${r.sets}</strong> 組
-             </span>
-             <span class="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold">
-               總量 ${Number(r.volume).toLocaleString('zh-TW')} kg
-             </span>`;
+        const dist = Math.round((Number(r.weight) || 0) * (Number(r.sets) || 1) * 100) / 100;
+        const mins = Math.round((Number(r.reps) || 0) * (Number(r.sets) || 1) * 100) / 100;
+        const metaHtml = cardio
+          ? `<span><strong style="font-size:15px;">${r.weight}</strong> km ｜ <strong>${r.reps}</strong> 分鐘 × <strong>${r.sets}</strong> 組</span>
+             <span class="vol-pill cardio">共 ${dist} km / ${mins} 分</span>`
+          : `<span><strong style="font-size:15px;">${r.weight}</strong> kg × <strong>${r.reps}</strong> 次 × <strong>${r.sets}</strong> 組</span>
+             <span class="vol-pill">總量 ${fmtNum(r.volume)} kg</span>`;
 
-        return `
-          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 flex items-start justify-between gap-3">
-            <div class="min-w-0 flex-1 space-y-1.5">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${badgeClass}">${emoji} ${escapeHtml(r.bodyPart)}</span>
-                <span class="font-bold text-sm truncate">${escapeHtml(r.exercise)}</span>
-                <span class="text-[11px] text-slate-400 ml-auto sm:ml-0">${escapeHtml(r.date)}</span>
-              </div>
-              <div class="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs">
-                ${detailHtml}
-              </div>
-              ${r.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400">📝 ${escapeHtml(r.notes)}</p>` : ''}
+        return `<div class="rec-card">
+          <div class="rec-main">
+            <div class="rec-top">
+              <span class="badge" style="background:${bg};color:${col};">${emoji} ${escapeHtml(r.bodyPart)}</span>
+              <span class="rec-title">${escapeHtml(r.exercise)}</span>
+              <span class="rec-date">${escapeHtml(r.date)}</span>
             </div>
-
-            <div class="flex flex-col sm:flex-row gap-1 shrink-0">
-              <button onclick="openEditModal('${escapeHtml(r.id)}')" title="修改"
-                class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-500 hover:text-white transition">
-                <i data-lucide="pencil" class="w-4 h-4"></i>
-              </button>
-              <button onclick="openDeleteModal('${escapeHtml(r.id)}')" title="刪除"
-                class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-500 hover:text-white transition">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
-            </div>
+            <div class="rec-meta">${metaHtml}</div>
+            ${r.notes ? `<div class="text-xs muted">📝 ${escapeHtml(r.notes)}</div>` : ''}
           </div>
-        `;
+          <div class="rec-actions">
+            <button type="button" onclick="openEditModal('${escapeHtml(r.id)}')" title="修改" class="act-btn edit">✎</button>
+            <button type="button" onclick="openDeleteModal('${escapeHtml(r.id)}')" title="刪除" class="act-btn del">🗑</button>
+          </div>
+        </div>`;
       }).join('');
-
-      lucide.createIcons();
     }
 
-    // ==================== 修改與刪除 Modal ====================
+    // ==================== 修改與刪除 ====================
     function openEditModal(id) {
       const rec = allRecords.find((r) => r.id === id);
       if (!rec) return;
-
       document.getElementById('editId').value = rec.id;
       document.getElementById('editDate').value = rec.date;
       document.getElementById('editBodyPart').value = rec.bodyPart;
@@ -1809,10 +1745,7 @@
       document.getElementById('editSets').value = rec.sets;
       document.getElementById('editNotes').value = rec.notes || '';
       updateEditFieldLabels();
-
-      const modal = document.getElementById('editModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      document.getElementById('editModal').classList.remove('hidden');
     }
 
     function updateEditFieldLabels() {
@@ -1824,25 +1757,16 @@
       updateEditVolumePreview();
     }
 
-    function closeEditModal() {
-      const modal = document.getElementById('editModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
+    function closeEditModal() { document.getElementById('editModal').classList.add('hidden'); }
 
     function updateEditVolumePreview() {
       const cardio = isCardioPart(document.getElementById('editBodyPart').value);
       const w = Number(document.getElementById('editWeight').value) || 0;
       const r = Number(document.getElementById('editReps').value) || 0;
       const s = Number(document.getElementById('editSets').value) || 0;
-      if (cardio) {
-        const totalDist = Math.round(w * s * 100) / 100;
-        const totalMin = Math.round(r * s * 100) / 100;
-        document.getElementById('editVolumePreview').textContent = `${totalDist} km / ${totalMin} 分鐘`;
-      } else {
-        const vol = Math.round(w * r * s * 100) / 100;
-        document.getElementById('editVolumePreview').textContent = vol.toLocaleString('zh-TW') + ' kg';
-      }
+      document.getElementById('editVolumePreview').textContent = cardio
+        ? `${Math.round(w * s * 100) / 100} km / ${Math.round(r * s * 100) / 100} 分鐘`
+        : `${fmtNum(Math.round(w * r * s * 100) / 100)} kg`;
     }
 
     async function saveEditRecord() {
@@ -1856,20 +1780,13 @@
         sets: Number(document.getElementById('editSets').value) || 1,
         notes: document.getElementById('editNotes').value.trim()
       };
-
-      if (!payload.exercise) {
-        showToast('運動項目不可為空', true);
-        return;
-      }
+      if (!payload.exercise) { showToast('運動項目不可為空', true); return; }
 
       const btn = document.getElementById('btnSaveEdit');
-      btn.disabled = true;
-      btn.textContent = '儲存中...';
-
+      btn.disabled = true; btn.textContent = '儲存中...';
       try {
         const res = await callBackend('updateRecord', payload);
         if (!res.success) throw new Error(res.error);
-
         allRecords = allRecords.map((r) => (r.id === payload.id ? res.data : r));
         closeEditModal();
         renderHistoryList();
@@ -1877,8 +1794,7 @@
       } catch (err) {
         showToast(err.message, true);
       } finally {
-        btn.disabled = false;
-        btn.textContent = '儲存變更';
+        btn.disabled = false; btn.textContent = '儲存變更';
       }
     }
 
@@ -1886,73 +1802,49 @@
       const rec = allRecords.find((r) => r.id === id);
       if (!rec) return;
       pendingDeleteId = id;
-      const cardio = isCardioPart(rec.bodyPart);
-      document.getElementById('deleteTargetText').textContent = cardio
+      document.getElementById('deleteTargetText').textContent = isCardioPart(rec.bodyPart)
         ? `${rec.date}｜${rec.exercise} (${rec.weight}km / ${rec.reps}分 × ${rec.sets}組)`
         : `${rec.date}｜${rec.exercise} (${rec.weight}kg × ${rec.reps} × ${rec.sets})`;
-      const modal = document.getElementById('deleteModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      document.getElementById('deleteModal').classList.remove('hidden');
     }
 
     function closeDeleteModal() {
       pendingDeleteId = null;
-      const modal = document.getElementById('deleteModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+      document.getElementById('deleteModal').classList.add('hidden');
     }
 
     async function confirmDeleteRecord() {
       if (!pendingDeleteId) return;
       const btn = document.getElementById('btnConfirmDelete');
-      btn.disabled = true;
-      btn.textContent = '刪除中...';
-
+      btn.disabled = true; btn.textContent = '刪除中...';
       try {
         const res = await callBackend('deleteRecord', pendingDeleteId);
         if (!res.success) throw new Error(res.error);
-
         allRecords = allRecords.filter((r) => r.id !== pendingDeleteId);
-        if (IS_GAS) setSyncStatus('已同步 (' + allRecords.length + ' 筆)', 'bg-emerald-500');
+        if (isCloudMode()) setSyncStatus('GitHub 已同步 (' + allRecords.length + ' 筆)', 'dot-ok');
         closeDeleteModal();
         renderHistoryList();
         showToast('已刪除該筆紀錄');
       } catch (err) {
         showToast(err.message, true);
       } finally {
-        btn.disabled = false;
-        btn.textContent = '確定刪除';
+        btn.disabled = false; btn.textContent = '確定刪除';
       }
     }
 
-    // ==================== 工具函式 ====================
     let toastTimer = null;
-    function showToast(message, isError = false) {
-      const toast = document.getElementById('toast');
-      const inner = document.getElementById('toastInner');
-      document.getElementById('toastMsg').textContent = message;
-
-      inner.className = isError
-        ? 'px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-rose-600 text-white'
-        : 'px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900';
-
-      toast.classList.remove('opacity-0', '-translate-y-2');
-      toast.classList.add('opacity-100', 'translate-y-0');
-
+    function showToast(msg, isError) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast show' + (isError ? ' err' : '');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        toast.classList.add('opacity-0');
-        toast.classList.remove('opacity-100');
-      }, 2400);
+      toastTimer = setTimeout(() => { t.classList.remove('show'); }, 2200);
     }
 
     function escapeHtml(str) {
       return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
   </script>
 </body>
