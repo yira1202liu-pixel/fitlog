@@ -108,5 +108,16 @@
     "sets": 6,
     "volume": 540,
     "notes": ""
+  },
+  {
+    "id": "FIT-20261231143203-5035",
+    "date": "2026-12-31",
+    "bodyPart": "有氧",
+    "exercise": "跑步機",
+    "weight": 1,
+    "reps": 8,
+    "sets": 1,
+    "volume": 8,
+    "notes": ""
   }
 ]
