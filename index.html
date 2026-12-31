@@ -768,7 +768,14 @@
         <div class="modal-field"><label>分支 (Branch)</label><input id="ghBranch" type="text" value="main" /></div>
         <div class="modal-field"><label>資料路徑</label><input id="ghPath" type="text" value="data/records.json" /></div>
       </div>
-      <div class="modal-field"><label>Personal Access Token (PAT)</label><input id="ghToken" type="password" placeholder="github_pat_..." /></div>
+      <div class="modal-field">
+        <label>Personal Access Token (PAT)</label>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="ghToken" type="password" placeholder="github_pat_..." style="flex:1;min-width:0;" />
+          <button type="button" id="btnToggleGhToken" onclick="toggleGhTokenVisibility()" class="pill-btn" style="padding:8px 10px;flex-shrink:0;">👁 顯示</button>
+        </div>
+      </div>
+      <div id="ghLastError" class="text-xs hidden" style="padding:8px 10px;border-radius:10px;background:var(--rose-soft);color:var(--rose);font-weight:700;word-break:break-all;"></div>
       <div class="modal-actions">
         <button type="button" onclick="closeGhModal()" class="btn-sec">取消</button>
         <button type="button" onclick="saveGhSettings()" class="btn-pri">儲存並同步</button>
@@ -806,6 +813,7 @@
     let historyFilterPart = '全部';
     let pendingDeleteId = null;
     let lastMatchedRecord = null;
+    let lastSyncError = '';
     let isComposing = false;
     let exInputTimer = null;
     let searchTimer = null;
@@ -921,8 +929,29 @@
       document.getElementById('ghRepo').value = cfg.repo;
       document.getElementById('ghBranch').value = cfg.branch;
       document.getElementById('ghPath').value = cfg.path;
-      document.getElementById('ghToken').value = cfg.token;
+      const tokenEl = document.getElementById('ghToken');
+      tokenEl.value = cfg.token;
+      tokenEl.type = 'password';
+      const toggleBtn = document.getElementById('btnToggleGhToken');
+      if (toggleBtn) toggleBtn.textContent = '👁 顯示';
+      const errBox = document.getElementById('ghLastError');
+      if (errBox) {
+        if (lastSyncError) {
+          errBox.textContent = '上次同步錯誤：' + lastSyncError;
+          errBox.classList.remove('hidden');
+        } else {
+          errBox.classList.add('hidden');
+        }
+      }
       document.getElementById('ghModal').classList.remove('hidden');
+    }
+
+    function toggleGhTokenVisibility() {
+      const tokenEl = document.getElementById('ghToken');
+      const btn = document.getElementById('btnToggleGhToken');
+      const show = tokenEl.type === 'password';
+      tokenEl.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈 隱藏' : '👁 顯示';
     }
 
     function closeGhModal() {
@@ -1078,6 +1107,7 @@
         const res = await callBackend('getAllRecords');
         if (!res.success) throw new Error(res.error);
         allRecords = res.data || [];
+        lastSyncError = '';
         if (cloud) setSyncStatus('GitHub 已同步 (' + allRecords.length + ' 筆)', 'dot-ok');
         renderExerciseChips(selectedPart);
         highlightMatchingChip(document.getElementById('inputExercise').value.trim());
@@ -1086,8 +1116,9 @@
         if (currentTab === 'history') renderHistoryList();
         if (showFeedback) showToast('已重新同步最新資料');
       } catch (err) {
+        lastSyncError = err.message || '未知錯誤';
         if (cloud) setSyncStatus('同步失敗', 'dot-err');
-        showToast(err.message, true);
+        showToast(lastSyncError, true);
       } finally {
         btn.classList.remove('spinning');
       }
