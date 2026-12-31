@@ -185,5 +185,16 @@
     "sets": 9,
     "volume": 1350,
     "notes": ""
+  },
+  {
+    "id": "FIT-20261231150929-4322",
+    "date": "2026-12-31",
+    "bodyPart": "腿",
+    "exercise": "腿推機",
+    "weight": 20,
+    "reps": 10,
+    "sets": 1,
+    "volume": 200,
+    "notes": ""
   }
 ]
