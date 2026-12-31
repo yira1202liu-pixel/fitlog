@@ -152,5 +152,16 @@
     "sets": 3,
     "volume": 450,
     "notes": ""
+  },
+  {
+    "id": "FIT-20261231144749-2819",
+    "date": "2026-12-31",
+    "bodyPart": "腿",
+    "exercise": "腿彎舉",
+    "weight": 15,
+    "reps": 10,
+    "sets": 3,
+    "volume": 450,
+    "notes": ""
   }
 ]
