@@ -2,7 +2,7 @@
 <html lang="zh-TW" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>FitLog 健身紀錄與視覺化</title>
 
   <!-- Tailwind CSS -->
@@ -34,8 +34,14 @@
 
   <style>
     * { -webkit-tap-highlight-color: transparent; }
-    body {
+    html, body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      touch-action: manipulation;
+    }
+    button, [role="button"] {
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
     }
     /* 隱藏橫向捲軸但保留滑動功能 */
     .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -75,7 +81,7 @@
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-24">
 
   <!-- 頂部導覽列 -->
-  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/85 dark:bg-slate-950/85 border-b border-slate-200/80 dark:border-slate-800/80">
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-950/95 border-b border-slate-200/80 dark:border-slate-800/80">
     <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25">
@@ -207,14 +213,14 @@
           </div>
           <div class="flex items-center gap-3">
             <button type="button" onclick="adjustWeight(-1)"
-              class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 flex items-center justify-center text-xl font-bold transition shrink-0">－</button>
+              class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 active:opacity-75 flex items-center justify-center text-xl font-bold shrink-0">－</button>
             <div class="flex-1 flex items-baseline justify-center gap-1 bg-slate-50 dark:bg-slate-800/50 rounded-2xl py-2 border border-slate-200/70 dark:border-slate-700/60">
-              <input id="inputWeight" type="number" step="0.5" min="0" value="40" oninput="syncFromNumber('weight')"
+              <input id="inputWeight" type="number" inputmode="decimal" step="0.5" min="0" value="40" oninput="syncFromNumber('weight')"
                 class="w-24 text-center text-3xl font-extrabold bg-transparent focus:outline-none" />
               <span id="weightUnit" class="text-sm font-semibold text-slate-400">kg</span>
             </div>
             <button type="button" onclick="adjustWeight(1)"
-              class="w-12 h-12 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white active:scale-95 flex items-center justify-center text-xl font-bold shadow-md shadow-indigo-500/25 transition shrink-0">＋</button>
+              class="w-12 h-12 rounded-2xl bg-indigo-500 active:opacity-80 text-white flex items-center justify-center text-xl font-bold shadow-md shadow-indigo-500/25 shrink-0">＋</button>
           </div>
           <input id="sliderWeight" type="range" min="0" max="200" step="2.5" value="40" oninput="syncFromSlider('weight')"
             class="w-full bg-slate-200 dark:bg-slate-800" />
@@ -227,22 +233,22 @@
             <div class="flex items-center justify-between">
               <label id="repsLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">次數 (Reps)</label>
               <div id="repsQuickBtns" class="flex gap-1">
-                <button type="button" onclick="setQuickValue('reps', 6)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">6</button>
-                <button type="button" onclick="setQuickValue('reps', 8)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">8</button>
-                <button type="button" onclick="setQuickValue('reps', 10)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">10</button>
-                <button type="button" onclick="setQuickValue('reps', 12)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">12</button>
+                <button type="button" onclick="setQuickValue('reps', 6)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">6</button>
+                <button type="button" onclick="setQuickValue('reps', 8)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">8</button>
+                <button type="button" onclick="setQuickValue('reps', 10)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">10</button>
+                <button type="button" onclick="setQuickValue('reps', 12)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">12</button>
               </div>
             </div>
             <div class="flex items-center gap-2.5">
               <button type="button" onclick="adjustField('reps', -1)"
-                class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 flex items-center justify-center text-lg font-bold transition shrink-0">－</button>
+                class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 active:opacity-75 flex items-center justify-center text-lg font-bold shrink-0">－</button>
               <div class="flex-1 flex items-baseline justify-center gap-1 bg-slate-50 dark:bg-slate-800/50 rounded-xl py-1.5 border border-slate-200/70 dark:border-slate-700/60">
-                <input id="inputReps" type="number" min="1" value="10" oninput="syncFromNumber('reps')"
+                <input id="inputReps" type="number" inputmode="numeric" min="1" value="10" oninput="syncFromNumber('reps')"
                   class="w-16 text-center text-2xl font-extrabold bg-transparent focus:outline-none" />
                 <span id="repsUnit" class="text-xs font-semibold text-slate-400">次</span>
               </div>
               <button type="button" onclick="adjustField('reps', 1)"
-                class="w-11 h-11 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white active:scale-95 flex items-center justify-center text-lg font-bold shadow-sm shadow-indigo-500/25 transition shrink-0">＋</button>
+                class="w-11 h-11 rounded-xl bg-indigo-500 active:opacity-80 text-white flex items-center justify-center text-lg font-bold shadow-sm shadow-indigo-500/25 shrink-0">＋</button>
             </div>
             <input id="sliderReps" type="range" min="1" max="30" step="1" value="10" oninput="syncFromSlider('reps')"
               class="w-full bg-slate-200 dark:bg-slate-800" />
@@ -253,21 +259,21 @@
             <div class="flex items-center justify-between">
               <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">組數 (Sets)</label>
               <div class="flex gap-1">
-                <button type="button" onclick="setQuickValue('sets', 3)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">3</button>
-                <button type="button" onclick="setQuickValue('sets', 4)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">4</button>
-                <button type="button" onclick="setQuickValue('sets', 5)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500 hover:text-white transition">5</button>
+                <button type="button" onclick="setQuickValue('sets', 3)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">3</button>
+                <button type="button" onclick="setQuickValue('sets', 4)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">4</button>
+                <button type="button" onclick="setQuickValue('sets', 5)" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 active:opacity-75">5</button>
               </div>
             </div>
             <div class="flex items-center gap-2.5">
               <button type="button" onclick="adjustField('sets', -1)"
-                class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 flex items-center justify-center text-lg font-bold transition shrink-0">－</button>
+                class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 active:opacity-75 flex items-center justify-center text-lg font-bold shrink-0">－</button>
               <div class="flex-1 flex items-baseline justify-center gap-1 bg-slate-50 dark:bg-slate-800/50 rounded-xl py-1.5 border border-slate-200/70 dark:border-slate-700/60">
-                <input id="inputSets" type="number" min="1" value="4" oninput="syncFromNumber('sets')"
+                <input id="inputSets" type="number" inputmode="numeric" min="1" value="4" oninput="syncFromNumber('sets')"
                   class="w-16 text-center text-2xl font-extrabold bg-transparent focus:outline-none" />
                 <span class="text-xs font-semibold text-slate-400">組</span>
               </div>
               <button type="button" onclick="adjustField('sets', 1)"
-                class="w-11 h-11 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white active:scale-95 flex items-center justify-center text-lg font-bold shadow-sm shadow-indigo-500/25 transition shrink-0">＋</button>
+                class="w-11 h-11 rounded-xl bg-indigo-500 active:opacity-80 text-white flex items-center justify-center text-lg font-bold shadow-sm shadow-indigo-500/25 shrink-0">＋</button>
             </div>
             <input id="sliderSets" type="range" min="1" max="12" step="1" value="4" oninput="syncFromSlider('sets')"
               class="w-full bg-slate-200 dark:bg-slate-800" />
@@ -454,7 +460,7 @@
   </main>
 
   <!-- 底部固定導覽列 -->
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800">
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
     <div class="max-w-md mx-auto grid grid-cols-3 h-16 px-2">
       <button onclick="switchTab('add')" id="nav-add"
         class="nav-btn flex flex-col items-center justify-center gap-1 text-indigo-600 dark:text-indigo-400 font-bold transition">
@@ -1199,7 +1205,15 @@
       });
     }
 
+    function blurActiveInput() {
+      const el = document.activeElement;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+        el.blur();
+      }
+    }
+
     function adjustWeight(dir) {
+      blurActiveInput();
       const input = document.getElementById('inputWeight');
       const slider = document.getElementById('sliderWeight');
       const maxW = Number(slider.max) || 200;
@@ -1211,17 +1225,21 @@
     }
 
     function adjustField(field, delta) {
+      blurActiveInput();
       const cap = field === 'reps' ? 'Reps' : 'Sets';
       const slider = document.getElementById('slider' + cap);
       const maxSlider = Number(slider.max) || (field === 'reps' ? 30 : 12);
       const input = document.getElementById('input' + cap);
-      let val = Math.max(1, (parseInt(input.value, 10) || 1) + delta);
+      const cur = parseInt(input.value, 10);
+      const base = isNaN(cur) ? 1 : cur;
+      const val = Math.max(1, base + delta);
       input.value = val;
       slider.value = Math.min(maxSlider, val);
       updateVolumePreview();
     }
 
     function setQuickValue(field, val) {
+      blurActiveInput();
       const cap = field === 'reps' ? 'Reps' : 'Sets';
       const slider = document.getElementById('slider' + cap);
       const maxSlider = Number(slider.max) || val;
