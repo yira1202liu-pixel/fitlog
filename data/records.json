@@ -196,5 +196,16 @@
     "sets": 1,
     "volume": 200,
     "notes": ""
+  },
+  {
+    "id": "FIT-20261231155730-2080",
+    "date": "2026-12-31",
+    "bodyPart": "胸",
+    "exercise": "槓鈴臥推",
+    "weight": 15,
+    "reps": 10,
+    "sets": 2,
+    "volume": 300,
+    "notes": ""
   }
 ]
