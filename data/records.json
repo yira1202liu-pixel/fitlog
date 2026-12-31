@@ -130,5 +130,16 @@
     "sets": 3,
     "volume": 450,
     "notes": ""
+  },
+  {
+    "id": "FIT-20261231144256-4008",
+    "date": "2026-12-31",
+    "bodyPart": "背",
+    "exercise": "滑輪下拉",
+    "weight": 15,
+    "reps": 10,
+    "sets": 3,
+    "volume": 450,
+    "notes": ""
   }
 ]
