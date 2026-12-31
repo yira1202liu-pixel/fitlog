@@ -119,5 +119,16 @@
     "sets": 1,
     "volume": 8,
     "notes": ""
+  },
+  {
+    "id": "FIT-20261231143800-4922",
+    "date": "2026-12-31",
+    "bodyPart": "肩",
+    "exercise": "肩推機",
+    "weight": 15,
+    "reps": 10,
+    "sets": 8,
+    "volume": 1200,
+    "notes": ""
   }
 ]
