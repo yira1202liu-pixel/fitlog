@@ -196,5 +196,16 @@
     "sets": 1,
     "volume": 200,
     "notes": ""
+  },
+  {
+    "date": "2027-01-01",
+    "bodyPart": "核心",
+    "exercise": "握力",
+    "weight": 18,
+    "reps": 10,
+    "sets": 3,
+    "notes": "",
+    "id": "FIT-20270101082915-2418",
+    "volume": 540
   }
 ]
